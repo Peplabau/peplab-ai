@@ -123,9 +123,7 @@ export default function CluchedPaymentEmbed({
       >
         Pay now
       </button>
-      <p className="text-[10px] text-gray-500 text-center">
-        Secure payment on peplab.ai · powered by Cluched Orchestration
-      </p>
+  
     </div>
   );
 }
