@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PaymentForm, type PaymentFormHandle, type PaymentFailureData } from '@orchestrapay/react';
+import { PaymentForm, type PaymentFailureData } from '@orchestrapay/react';
 import { CONFIG } from '@/lib/config';
 import { fetchCluchedOrderStatus } from '@/lib/cluched';
 import { Loader2 } from 'lucide-react';
@@ -39,7 +39,6 @@ export default function CluchedPaymentEmbed({
   onFailure,
 }: Props) {
   const navigate = useNavigate();
-  const formRef = useRef<PaymentFormHandle>(null);
   const [readyMs, setReadyMs] = useState<number | null>(null);
   const [gateway, setGateway] = useState<(typeof CARD_GATEWAYS)[number]['id']>('stripe');
   const publicKey = CONFIG.CLUCHED_PUBLIC_KEY;
@@ -133,7 +132,6 @@ export default function CluchedPaymentEmbed({
         {/* One gateway so its form is open immediately. Stripe is the initial choice. */}
         <PaymentForm
           key={gateway}
-          ref={formRef}
           publicKey={publicKey}
           paymentIntent={paymentIntent}
           paymentForm={[{ gateways: [{ gatewayName: gateway }] }]}
@@ -159,14 +157,6 @@ export default function CluchedPaymentEmbed({
           }}
         />
       </div>
-      <button
-        type="button"
-        onClick={() => formRef.current?.submit()}
-        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#2ED1B4] to-[#8B5CF6] text-white font-semibold text-sm"
-      >
-        Pay now
-      </button>
-  
     </div>
   );
 }

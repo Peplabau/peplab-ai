@@ -139,6 +139,24 @@ export default function Checkout() {
   const [isPreparingCard, setIsPreparingCard] = useState(false);
   const [cardPaymentIntent, setCardPaymentIntent] = useState<string | null>(null);
 
+  // The checkout form sits far down the page. Keep the confirmation at the top
+  // while the card form loads, including after the card field takes focus.
+  useEffect(() => {
+    if (!orderComplete) return;
+    const pinTop = () => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    pinTop();
+    const frame = window.requestAnimationFrame(pinTop);
+    const timers = [50, 200, 600, 1200, 2000].map((ms) => window.setTimeout(pinTop, ms));
+    return () => {
+      window.cancelAnimationFrame(frame);
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [orderComplete, cardPaymentIntent]);
+
   const [bankDetails, setBankDetails] = useState<BankDetails>(DEFAULT_BANK_DETAILS);
 
   // Resolve auth + saved shipping BEFORE painting the form (avoids empty→filled glitch).
@@ -604,7 +622,7 @@ export default function Checkout() {
   // ORDER CONFIRMATION PAGE
   if (orderComplete) {
     return (
-      <div className="min-h-screen bg-[#070A12]">
+      <div className="min-h-screen bg-[#070A12]" style={{ overflowAnchor: 'none' }}>
         <ContentPageHeader />
 
         <main className="px-4 py-6 max-w-md mx-auto">
