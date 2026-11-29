@@ -24,7 +24,7 @@ import { supabase, getCurrentUser } from '@/lib/supabase';
 import { CONFIG } from '@/lib/config';
 import { getOptimizedProductImageUrl } from '@/lib/product-image';
 import { SHOP_PATH } from '@/lib/routes';
-import { getSiteSetting, DEFAULT_BANK_DETAILS, type BankDetails } from '@/lib/settings';
+import { getSiteSetting, DEFAULT_BANK_DETAILS, DEFAULT_PAYMENT_METHOD_SETTINGS, resolveCheckoutPaymentOptions, type BankDetails, type PaymentMethodSettings } from '@/lib/settings';
 import {
   awardPromoterReferralPoints,
   recordAffiliateOrder,
@@ -125,8 +125,15 @@ export default function Checkout() {
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
   /** Success screen: cart included preorder line(s). */
   const [completedOrderWasPreorder, setCompletedOrderWasPreorder] = useState(false);
-  const cluchedEnabled = isCluchedEnabled();
-  const [paymentMethod, setPaymentMethod] = useState<CluchedPaymentMethod>('payid');
+  const processorConfigured = isCluchedEnabled();
+  const [paymentSettings, setPaymentSettings] = useState<PaymentMethodSettings>(DEFAULT_PAYMENT_METHOD_SETTINGS);
+  const { card: cardEnabled, manual: manualEnabled } = resolveCheckoutPaymentOptions(
+    paymentSettings,
+    processorConfigured,
+  );
+  const [paymentMethod, setPaymentMethod] = useState<CluchedPaymentMethod>(
+    processorConfigured ? 'cluched' : 'payid',
+  );
   const [completedPaymentMethod, setCompletedPaymentMethod] = useState<CluchedPaymentMethod>('payid');
   const [cardPayError, setCardPayError] = useState<string | null>(null);
   const [isPreparingCard, setIsPreparingCard] = useState(false);
@@ -139,8 +146,15 @@ export default function Checkout() {
     let cancelled = false;
     const prepareCheckout = async () => {
       try {
-        const user = await getCurrentUser();
+        const [user, payment] = await Promise.all([
+          getCurrentUser(),
+          getSiteSetting<PaymentMethodSettings>('payment_method_settings', DEFAULT_PAYMENT_METHOD_SETTINGS),
+        ]);
         if (cancelled) return;
+
+        setPaymentSettings(payment);
+        const options = resolveCheckoutPaymentOptions(payment, isCluchedEnabled());
+        setPaymentMethod(options.card ? 'cluched' : 'payid');
 
         if (!user) {
           setUserId(null);
@@ -545,7 +559,7 @@ export default function Checkout() {
       setCompletedPaymentMethod(paymentMethod);
       setOrderComplete(true);
 
-      if (paymentMethod === 'cluched' && cluchedEnabled) {
+      if (paymentMethod === 'cluched' && cardEnabled) {
         // Stay on peplab.ai — embed the payment form (no pay.orchestrapay.com redirect).
         setIsPreparingCard(true);
         setCardPayError(null);
@@ -1378,6 +1392,34 @@ export default function Checkout() {
               <span className="text-xs font-medium text-white">Payment method</span>
             </div>
 
+            {cardEnabled && (
+              <label
+                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${
+                  paymentMethod === 'cluched'
+                    ? 'border-[#2ED1B4]/50 bg-black/30'
+                    : 'border-white/10 bg-black/20'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment_method"
+                  className="mt-1"
+                  checked={paymentMethod === 'cluched'}
+                  onChange={() => setPaymentMethod('cluched')}
+                />
+                <div className="flex-1">
+                  <p className="text-sm text-white font-medium flex items-center gap-1.5">
+                    <CreditCard className="w-3.5 h-3.5 text-[#2ED1B4]" />
+                    Card / Stripe
+                  </p>
+                  <p className="text-[10px] text-gray-400">
+                    Secure card form — you will not leave this site
+                  </p>
+                </div>
+              </label>
+            )}
+
+            {manualEnabled && (
             <label
               className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${
                 paymentMethod === 'payid'
@@ -1397,32 +1439,6 @@ export default function Checkout() {
                 <p className="text-[10px] text-gray-400">Details shown after you place the order</p>
               </div>
             </label>
-
-            {cluchedEnabled && (
-              <label
-                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${
-                  paymentMethod === 'cluched'
-                    ? 'border-[#2ED1B4]/50 bg-black/30'
-                    : 'border-white/10 bg-black/20'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="payment_method"
-                  className="mt-1"
-                  checked={paymentMethod === 'cluched'}
-                  onChange={() => setPaymentMethod('cluched')}
-                />
-                <div className="flex-1">
-                  <p className="text-sm text-white font-medium flex items-center gap-1.5">
-                    <CreditCard className="w-3.5 h-3.5 text-[#2ED1B4]" />
-                    Card / online checkout
-                  </p>
-                  <p className="text-[10px] text-gray-400">
-                    Secure card form on peplab.ai — you will not leave this site
-                  </p>
-                </div>
-              </label>
             )}
 
             <p className="text-[10px] text-gray-500 pt-1">
@@ -1457,7 +1473,7 @@ export default function Checkout() {
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 Processing...
               </span>
-            ) : paymentMethod === 'cluched' && cluchedEnabled ? (
+            ) : paymentMethod === 'cluched' && cardEnabled ? (
               `Place order & pay — $${finalTotal.toFixed(2)}`
             ) : (
               `Complete Order — $${finalTotal.toFixed(2)}`

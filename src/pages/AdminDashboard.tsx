@@ -14,7 +14,7 @@ import { supabase, getCurrentUser, signOut } from '@/lib/supabase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cached, invalidateCache, setCache, TTL_ADMIN_OVERVIEW, TTL_ADMIN_ORDERS, TTL_ADMIN_PRODUCTS } from '@/lib/cache';
 import { CONFIG } from '@/lib/config';
-import { fetchAllSiteSettings, updateSiteSetting, DEFAULT_BANK_DETAILS, DEFAULT_DISCOUNT_SETTINGS, DEFAULT_FREE_GIFT_SETTINGS, DEFAULT_SUPPORT_LINKS, DEFAULT_LANDING_PAGE_SETTINGS, DEFAULT_AFFILIATE_PROGRAM_SETTINGS, DEFAULT_RESEARCH_DISCLAIMER_SETTINGS, DEFAULT_SEASONAL_THEME_SETTINGS } from '@/lib/settings';
+import { fetchAllSiteSettings, updateSiteSetting, DEFAULT_BANK_DETAILS, DEFAULT_DISCOUNT_SETTINGS, DEFAULT_FREE_GIFT_SETTINGS, DEFAULT_SUPPORT_LINKS, DEFAULT_LANDING_PAGE_SETTINGS, DEFAULT_AFFILIATE_PROGRAM_SETTINGS, DEFAULT_RESEARCH_DISCLAIMER_SETTINGS, DEFAULT_SEASONAL_THEME_SETTINGS, DEFAULT_PAYMENT_METHOD_SETTINGS } from '@/lib/settings';
 import { getEarnedTransactionsCount, getOrderPointsAwarded, getOrderEarnedPointsSum, addUserPoints, normalizeImageUrl, getUserTransactions, getUserPointsBalance, getLifetimePurchaseSpend, getLifetimePurchaseSpendForUsers, logAdminAction, fetchAdminProductWaitlistCounts, syncProductDetailFieldsToSupabase, uploadReviewImage, resetUserBirthday, adminUpdateUserBirthday, adminDeleteUser, invokeAusPostSyncDelivered, type PointsEvent } from '@/lib/supabase-db';
 import { maxBirthdayInputDate, normalizeBirthdayInput } from '@/utils/birthday-reward';
 import ReviewImageUpload, { ReviewPhoto, revokePreviewUrl } from '@/components/ReviewImageUpload';
@@ -6634,6 +6634,7 @@ function SettingsSection() {
   const [affiliateProgramSettings, setAffiliateProgramSettings] = useState(DEFAULT_AFFILIATE_PROGRAM_SETTINGS);
   const [researchDisclaimerSettings, setResearchDisclaimerSettings] = useState(DEFAULT_RESEARCH_DISCLAIMER_SETTINGS);
   const [seasonalThemeSettings, setSeasonalThemeSettings] = useState(DEFAULT_SEASONAL_THEME_SETTINGS);
+  const [paymentMethodSettings, setPaymentMethodSettings] = useState(DEFAULT_PAYMENT_METHOD_SETTINGS);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -6653,6 +6654,7 @@ function SettingsSection() {
         affiliateProgramSettings: affiliateProgram,
         researchDisclaimerSettings: researchDisclaimer,
         seasonalThemeSettings: seasonalTheme,
+        paymentMethodSettings: paymentMethods,
       } = await fetchAllSiteSettings();
       console.log('[Settings] Settings loaded OK');
       setBankDetails(bank);
@@ -6663,6 +6665,7 @@ function SettingsSection() {
       setAffiliateProgramSettings(affiliateProgram);
       setResearchDisclaimerSettings(researchDisclaimer);
       setSeasonalThemeSettings(seasonalTheme);
+      setPaymentMethodSettings(paymentMethods);
     } catch (error) {
       console.error('Error loading settings:', error);
     } finally {
@@ -6689,6 +6692,7 @@ function SettingsSection() {
         updateSiteSetting('affiliate_program_settings', affiliateProgramSettings),
         updateSiteSetting('research_disclaimer_settings', researchDisclaimerSettings),
         updateSiteSetting('seasonal_theme_settings', seasonalThemeSettings),
+        updateSiteSetting('payment_method_settings', paymentMethodSettings),
       ]);
       setSaveMessage('Settings saved successfully!');
       setTimeout(() => setSaveMessage(''), 3000);
@@ -6736,6 +6740,76 @@ function SettingsSection() {
           {isRefreshing ? 'Refreshing...' : 'Refresh from database'}
         </button>
       </div>
+      {/* Payment methods */}
+      <div className="p-6 rounded-2xl bg-gradient-to-br from-[rgba(46,209,180,0.1)] to-[rgba(139,92,246,0.1)] border border-[rgba(46,209,180,0.2)]">
+        <h3 className="text-lg font-semibold text-[#F4F6FA] mb-1 flex items-center gap-2">
+          <CreditCard className="w-5 h-5 text-[#2ED1B4]" />
+          Checkout payment methods
+        </h3>
+        <p className="text-xs text-[#A9B3C7] mb-5">
+          Turn the card processor on or off. When automatic payment is off, checkout uses the manual bank transfer only.
+        </p>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between p-4 rounded-xl bg-[rgba(7,10,18,0.5)] border border-[rgba(244,246,250,0.08)]">
+            <div>
+              <p className="text-sm font-medium text-[#F4F6FA]">Automatic card payment</p>
+              <p className="text-xs text-[#A9B3C7] mt-0.5">
+                {paymentMethodSettings.automatic_enabled
+                  ? 'On — Stripe is offered at checkout and selected first'
+                  : 'Off — customers are not shown the card processor'}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={paymentMethodSettings.automatic_enabled}
+              onClick={() => {
+                const next = !paymentMethodSettings.automatic_enabled;
+                setPaymentMethodSettings({
+                  automatic_enabled: next,
+                  manual_enabled: next ? paymentMethodSettings.manual_enabled : true,
+                });
+              }}
+              className={`relative inline-flex items-center w-11 h-7 shrink-0 rounded-full transition-colors duration-200 focus:outline-none ${
+                paymentMethodSettings.automatic_enabled ? 'bg-[#22C55E]' : 'bg-[rgba(244,246,250,0.15)]'
+              }`}
+            >
+              <span className={`inline-block w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${
+                paymentMethodSettings.automatic_enabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
+              }`} />
+            </button>
+          </div>
+          <div className="flex items-center justify-between p-4 rounded-xl bg-[rgba(7,10,18,0.5)] border border-[rgba(244,246,250,0.08)]">
+            <div>
+              <p className="text-sm font-medium text-[#F4F6FA]">Manual bank transfer</p>
+              <p className="text-xs text-[#A9B3C7] mt-0.5">
+                {paymentMethodSettings.manual_enabled
+                  ? 'On — PayID and bank details are offered after the order'
+                  : 'Off — checkout only uses the card processor'}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={paymentMethodSettings.manual_enabled}
+              onClick={() => {
+                const next = !paymentMethodSettings.manual_enabled;
+                if (!next && !paymentMethodSettings.automatic_enabled) return;
+                setPaymentMethodSettings({
+                  ...paymentMethodSettings,
+                  manual_enabled: next,
+                });
+              }}
+              className={`relative inline-flex items-center w-11 h-7 shrink-0 rounded-full transition-colors duration-200 focus:outline-none ${
+                paymentMethodSettings.manual_enabled ? 'bg-[#22C55E]' : 'bg-[rgba(244,246,250,0.15)]'
+              }`}
+            >
+              <span className={`inline-block w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${
+                paymentMethodSettings.manual_enabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
+              }`} />
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Bank Transfer Details */}
       <div className="p-6 rounded-2xl bg-gradient-to-br from-[rgba(46,209,180,0.1)] to-[rgba(139,92,246,0.1)] border border-[rgba(46,209,180,0.2)]">
         <h3 className="text-lg font-semibold text-[#F4F6FA] mb-4 flex items-center gap-2">

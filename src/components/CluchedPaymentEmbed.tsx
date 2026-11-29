@@ -102,7 +102,13 @@ export default function CluchedPaymentEmbed({
           style={{ theme: 'minimalist', poweredBy: false }}
           className="w-full min-h-[360px]"
           containerStyle={{ width: '100%', minHeight: 360 }}
-          onLoaded={(ms) => setReadyMs(ms)}
+          onReady={() => {
+            formRef.current?.selectGateway('stripe');
+          }}
+          onLoaded={(ms) => {
+            setReadyMs(ms);
+            formRef.current?.selectGateway('stripe');
+          }}
           onPaymentSuccess={() => {
             // UX only — fulfilment is webhook-driven (guide ch. 4.4 / 8).
             goToComplete();
