@@ -14,6 +14,17 @@ type Props = {
 };
 
 /**
+ * The hosted widget ignores `selectGateway` and opens on the first method
+ * (PayPal) with nothing expanded. Mounting one gateway at a time shows that
+ * method's form immediately. Stripe is the default.
+ */
+const CARD_GATEWAYS = [
+  { id: 'stripe', label: 'Stripe' },
+  { id: 'paypal', label: 'PayPal' },
+  { id: 'airwallex_embedded', label: 'Airwallex' },
+] as const;
+
+/**
  * PDF Option C — React `<PaymentForm />` so the customer stays on peplab.ai.
  *
  * Guide rules we follow:
@@ -30,8 +41,8 @@ export default function CluchedPaymentEmbed({
   const navigate = useNavigate();
   const formRef = useRef<PaymentFormHandle>(null);
   const [readyMs, setReadyMs] = useState<number | null>(null);
+  const [gateway, setGateway] = useState<(typeof CARD_GATEWAYS)[number]['id']>('stripe');
   const publicKey = CONFIG.CLUCHED_PUBLIC_KEY;
-  const paymentFormId = CONFIG.CLUCHED_PAYMENT_FORM_ID || undefined;
 
   const goToComplete = () => {
     navigate(
@@ -84,30 +95,56 @@ export default function CluchedPaymentEmbed({
   return (
     <div className="space-y-3">
       <div className="rounded-xl overflow-hidden bg-white border border-white/10">
+        <div className="divide-y divide-gray-100 border-b border-gray-100">
+          {CARD_GATEWAYS.map((method) => {
+            const selected = gateway === method.id;
+            return (
+              <button
+                key={method.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => {
+                  if (method.id === gateway) return;
+                  setReadyMs(null);
+                  setGateway(method.id);
+                }}
+                className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm ${
+                  selected ? 'bg-[#f4f7ff] text-gray-900' : 'bg-white text-gray-700'
+                }`}
+              >
+                <span
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                    selected ? 'border-[#635bff]' : 'border-gray-300'
+                  }`}
+                >
+                  {selected && <span className="h-2 w-2 rounded-full bg-[#635bff]" />}
+                </span>
+                <span className={selected ? 'font-semibold' : 'font-medium'}>{method.label}</span>
+              </button>
+            );
+          })}
+        </div>
         {readyMs == null && (
           <div className="flex items-center gap-2 px-4 py-3 text-sm text-gray-600 border-b border-gray-100">
             <Loader2 className="w-4 h-4 animate-spin" />
             Loading secure payment form…
           </div>
         )}
-        {/* Guide Option C props */}
+        {/* One gateway so its form is open immediately. Stripe is the initial choice. */}
         <PaymentForm
+          key={gateway}
           ref={formRef}
           publicKey={publicKey}
           paymentIntent={paymentIntent}
-          paymentForm={paymentFormId}
+          paymentForm={[{ gateways: [{ gatewayName: gateway }] }]}
           apiVersion="v202607"
           locale="en"
           saveCardsOnFile="never"
           style={{ theme: 'minimalist', poweredBy: false }}
-          className="w-full min-h-[360px]"
-          containerStyle={{ width: '100%', minHeight: 360 }}
-          onReady={() => {
-            formRef.current?.selectGateway('stripe');
-          }}
+          className="w-full min-h-[280px]"
+          containerStyle={{ width: '100%', minHeight: 280 }}
           onLoaded={(ms) => {
             setReadyMs(ms);
-            formRef.current?.selectGateway('stripe');
           }}
           onPaymentSuccess={() => {
             // UX only — fulfilment is webhook-driven (guide ch. 4.4 / 8).
