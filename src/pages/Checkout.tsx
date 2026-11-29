@@ -626,7 +626,7 @@ export default function Checkout() {
             <h2 className="text-lg font-bold text-amber-500 text-center mb-1">MAKE PAYMENT</h2>
             <p className="text-xs text-amber-400 text-center">
               {completedPaymentMethod === 'cluched'
-                ? 'Complete card payment below (you stay on peplab.ai)'
+                ? 'Complete card payment below'
                 : 'Complete your order by making a bank transfer'}
             </p>
           </div>
