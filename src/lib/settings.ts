@@ -62,6 +62,12 @@ export interface SeasonalThemeSettings {
   theme: SeasonalTheme;
 }
 
+/** Checkout payment methods. Automatic is the card processor; manual is bank transfer / PayID. */
+export interface PaymentMethodSettings {
+  automatic_enabled: boolean;
+  manual_enabled: boolean;
+}
+
 // Default values (fallback)
 export const DEFAULT_BANK_DETAILS: BankDetails = {
   account_name: 'PEPLAB',
@@ -111,6 +117,22 @@ export const DEFAULT_RESEARCH_DISCLAIMER_SETTINGS: ResearchDisclaimerSettings = 
 export const DEFAULT_SEASONAL_THEME_SETTINGS: SeasonalThemeSettings = {
   theme: 'christmas',
 };
+
+export const DEFAULT_PAYMENT_METHOD_SETTINGS: PaymentMethodSettings = {
+  automatic_enabled: true,
+  manual_enabled: true,
+};
+
+/** Which checkout methods to show. At least one stays available. */
+export function resolveCheckoutPaymentOptions(
+  settings: PaymentMethodSettings,
+  processorConfigured: boolean,
+): { card: boolean; manual: boolean } {
+  const card = processorConfigured && settings.automatic_enabled !== false;
+  let manual = settings.manual_enabled !== false;
+  if (!card && !manual) manual = true;
+  return { card, manual };
+}
 
 export function normalizeSeasonalTheme(value: unknown): SeasonalTheme {
   return value === 'halloween' ? 'halloween' : 'christmas';
@@ -198,6 +220,7 @@ export async function fetchAllSiteSettings(): Promise<{
   affiliateProgramSettings: AffiliateProgramSettings;
   researchDisclaimerSettings: ResearchDisclaimerSettings;
   seasonalThemeSettings: SeasonalThemeSettings;
+  paymentMethodSettings: PaymentMethodSettings;
 }> {
   const defaults = {
     bankDetails: DEFAULT_BANK_DETAILS,
@@ -208,6 +231,7 @@ export async function fetchAllSiteSettings(): Promise<{
     affiliateProgramSettings: DEFAULT_AFFILIATE_PROGRAM_SETTINGS,
     researchDisclaimerSettings: DEFAULT_RESEARCH_DISCLAIMER_SETTINGS,
     seasonalThemeSettings: DEFAULT_SEASONAL_THEME_SETTINGS,
+    paymentMethodSettings: DEFAULT_PAYMENT_METHOD_SETTINGS,
   };
 
   try {
@@ -236,6 +260,10 @@ export async function fetchAllSiteSettings(): Promise<{
         seasonalThemeSettings: {
           theme: normalizeSeasonalTheme(byKey['seasonal_theme_settings']?.theme),
         },
+        paymentMethodSettings: {
+          ...DEFAULT_PAYMENT_METHOD_SETTINGS,
+          ...byKey['payment_method_settings'],
+        } as PaymentMethodSettings,
       };
     }
 
@@ -269,6 +297,10 @@ export async function fetchAllSiteSettings(): Promise<{
         seasonalThemeSettings: {
           theme: normalizeSeasonalTheme(byKey['seasonal_theme_settings']?.theme),
         },
+        paymentMethodSettings: {
+          ...DEFAULT_PAYMENT_METHOD_SETTINGS,
+          ...byKey['payment_method_settings'],
+        } as PaymentMethodSettings,
       };
     }
 
