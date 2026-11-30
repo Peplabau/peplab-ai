@@ -109,11 +109,11 @@ Deno.serve(async (req: Request) => {
         : [{ url: webhookUrl }],
     });
 
-    // Embedded checkout (PDF Option C) only needs payment_intent (pi_…).
-    // `url` is the hosted page — we keep it for optional fallback but do not require it.
+    // payment_intent → cards embed on peplab.ai
+    // url (hosted) → Apple Pay / Google Pay redirect buttons
     const paymentIntent = String(intent.payment_intent || "");
     const checkoutUrl = String(intent.url || "");
-    if (!paymentIntent) {
+    if (!paymentIntent || !checkoutUrl) {
       return json({ error: "Payment provider returned an incomplete response" }, 502);
     }
 

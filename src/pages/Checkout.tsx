@@ -126,13 +126,23 @@ export default function Checkout() {
   /** Success screen: cart included preorder line(s). */
   const [completedOrderWasPreorder, setCompletedOrderWasPreorder] = useState(false);
   const cluchedEnabled = isCluchedEnabled();
-  const [paymentMethod, setPaymentMethod] = useState<CluchedPaymentMethod>('payid');
-  const [completedPaymentMethod, setCompletedPaymentMethod] = useState<CluchedPaymentMethod>('payid');
+  /** Card-only when Cluched is configured; PayID only as emergency fallback if keys missing. */
+  const [paymentMethod, setPaymentMethod] = useState<CluchedPaymentMethod>(
+    cluchedEnabled ? 'cluched' : 'payid',
+  );
+  const [completedPaymentMethod, setCompletedPaymentMethod] = useState<CluchedPaymentMethod>(
+    cluchedEnabled ? 'cluched' : 'payid',
+  );
   const [cardPayError, setCardPayError] = useState<string | null>(null);
   const [isPreparingCard, setIsPreparingCard] = useState(false);
   const [cardPaymentIntent, setCardPaymentIntent] = useState<string | null>(null);
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
 
   const [bankDetails, setBankDetails] = useState<BankDetails>(DEFAULT_BANK_DETAILS);
+
+  useEffect(() => {
+    if (cluchedEnabled) setPaymentMethod('cluched');
+  }, [cluchedEnabled]);
 
   // Resolve auth + saved shipping BEFORE painting the form (avoids empty→filled glitch).
   useEffect(() => {
@@ -499,12 +509,15 @@ export default function Checkout() {
             shipping_address: shippingForEmail,
             customer_phone: shippingForOrder.phone.trim() || undefined,
           },
-          bankDetails,
+          {
+            paymentMode: paymentMethod === 'cluched' && cluchedEnabled ? 'card' : 'bank',
+            bankDetailsOverride: bankDetails,
+          },
         );
         if (!emailResult.ok) {
           setOrderEmailNotice(
             emailResult.error
-              ? `We could not send the confirmation email: ${emailResult.error}. Your order is still valid — save your order number and payment details below.`
+              ? `We could not send the confirmation email: ${emailResult.error}. Your order is still valid — save your order number below.`
               : 'We could not send the confirmation email. Check spam, or save your order number below.'
           );
         }
@@ -550,18 +563,20 @@ export default function Checkout() {
         setIsPreparingCard(true);
         setCardPayError(null);
         setCardPaymentIntent(null);
+        setCardCheckoutUrl(null);
         try {
           const intent = await createCluchedPaymentIntent({
             orderNumber: newOrderNumber,
             email: contactEmail.trim(),
           });
           setCardPaymentIntent(intent.paymentIntent);
+          setCardCheckoutUrl(intent.checkoutUrl);
         } catch (cardErr) {
           console.error('Cluched intent error:', cardErr);
           setCardPayError(
             cardErr instanceof Error
               ? cardErr.message
-              : 'Card checkout could not start. Use bank transfer below, or try again.',
+              : 'Card checkout could not start. Please try again or contact support.',
           );
         } finally {
           setIsPreparingCard(false);
@@ -621,18 +636,16 @@ export default function Checkout() {
             </div>
           )}
 
-          {/* MAKE PAYMENT Reminder */}
-          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 mb-4">
-            <h2 className="text-lg font-bold text-amber-500 text-center mb-1">MAKE PAYMENT</h2>
-            <p className="text-xs text-amber-400 text-center">
-              {completedPaymentMethod === 'cluched'
-                ? 'Complete card payment below (you stay on peplab.ai)'
-                : 'Complete your order by making a bank transfer'}
-            </p>
-          </div>
+          {/* Card payment (Peak-style) — PayID / bank transfer hidden when card checkout is on */}
+          {completedPaymentMethod === 'cluched' ? (
+            <div className="mb-4 space-y-4">
+              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                <h2 className="text-lg font-bold text-amber-500 text-center mb-1">MAKE PAYMENT</h2>
+                <p className="text-xs text-amber-400 text-center">
+                  Complete card payment below
+                </p>
+              </div>
 
-          {completedPaymentMethod === 'cluched' && (
-            <div className="mb-4 space-y-3">
               {isPreparingCard && (
                 <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center gap-3">
                   <Loader2 className="w-5 h-5 text-[#2ED1B4] animate-spin shrink-0" />
@@ -647,159 +660,172 @@ export default function Checkout() {
                   </p>
                 </div>
               )}
-              {cardPaymentIntent && (
+              {cardPaymentIntent && cardCheckoutUrl && (
                 <CluchedPaymentEmbed
                   orderNumber={orderNumber}
                   email={contactEmail.trim()}
                   paymentIntent={cardPaymentIntent}
+                  checkoutUrl={cardCheckoutUrl}
+                  amountLabel={`$${orderTotal.toFixed(2)}`}
                   onFailure={(message) => setCardPayError(message)}
                 />
               )}
-            </div>
-          )}
 
-          {/* Order Details */}
-          <div className="p-4 rounded-xl bg-white/5 border border-white/10 mb-4">
-            <div className="flex justify-between mb-2">
-              <span className="text-sm text-gray-400">Order #</span>
-              <span className="text-sm font-mono text-white">{formatOrderNumberDisplay(orderNumber)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-gray-400">Amount to Pay</span>
-              <span className="text-lg font-bold text-[#2ED1B4]">${orderTotal.toFixed(2)}</span>
-            </div>
-          </div>
-
-          {/* Bank Details — always for PayID; for card, shown as fallback if embed fails */}
-          {(completedPaymentMethod !== 'cluched' || cardPayError || !cardPaymentIntent) && (
-          <div className="p-4 rounded-xl bg-gradient-to-br from-[#2ED1B4]/10 to-[#8B5CF6]/10 border border-[#2ED1B4]/20 mb-4">
-            <div className="flex items-center gap-2 mb-3">
-              <Building2 className="w-5 h-5 text-[#2ED1B4]" />
-              <span className="font-semibold text-white">Bank Transfer</span>
-            </div>
-
-            {copyNotice && (
-              <p className="mb-2 text-xs text-amber-200/95 bg-amber-500/15 border border-amber-500/25 rounded-lg px-3 py-2">
-                {copyNotice}
-              </p>
-            )}
-
-            <div className="space-y-2">
-              {/* Mobile PAYID */}
-              <div className="p-3 rounded-lg bg-[#8B5CF6]/15 border border-[#8B5CF6]/30">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="text-xs text-[#8B5CF6] font-bold">MOBILE PAYID</p>
-                    <p className="text-sm font-mono text-white">{bankDetails.payid_mobile}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void copyToClipboard(bankDetails.payid_mobile, 'payid_mobile')}
-                    className="p-2 rounded bg-[#8B5CF6]/20"
-                    aria-label="Copy mobile PAYID"
-                  >
-                    {copiedField === 'payid_mobile' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-[#8B5CF6]" />}
-                  </button>
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+                <div className="flex justify-between mb-2">
+                  <span className="text-sm text-gray-400">Order #</span>
+                  <span className="text-sm font-mono text-white">{formatOrderNumberDisplay(orderNumber)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-400">Amount to Pay</span>
+                  <span className="text-lg font-bold text-[#2ED1B4]">${orderTotal.toFixed(2)}</span>
                 </div>
               </div>
 
-              {/* BSB & Account */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-3 rounded-lg bg-black/30 border border-white/10">
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs text-gray-400">BSB</p>
-                      <p className="text-sm font-mono text-white break-all">{bankDetails.bsb}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void copyToClipboard(bankDetails.bsb, 'bsb')}
-                      className="p-2 rounded bg-white/10 shrink-0"
-                      aria-label="Copy BSB"
-                    >
-                      {copiedField === 'bsb' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-gray-400" />}
-                    </button>
-                  </div>
-                </div>
-                <div className="p-3 rounded-lg bg-black/30 border border-white/10">
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs text-gray-400">Account</p>
-                      <p className="text-sm font-mono text-white break-all">{bankDetails.account_number}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void copyToClipboard(bankDetails.account_number, 'account')}
-                      className="p-2 rounded bg-white/10 shrink-0"
-                      aria-label="Copy account number"
-                    >
-                      {copiedField === 'account' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-gray-400" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Account Name */}
-              <div className="p-3 rounded-lg bg-black/30 border border-white/10">
-                <div className="flex justify-between items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-gray-400">Account Name</p>
-                    <p className="text-sm text-white">{bankDetails.account_name}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void copyToClipboard(bankDetails.account_name, 'account_name')}
-                    className="p-2 rounded bg-white/10 shrink-0"
-                    aria-label="Copy account name"
-                  >
-                    {copiedField === 'account_name' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-gray-400" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Reference */}
-              <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30">
-                <p className="text-xs text-amber-500 font-bold">Reference (REQUIRED)</p>
-                <div className="flex justify-between items-center">
-                  <p className="text-sm font-mono text-white font-bold">{formatOrderNumberDisplay(orderNumber)}</p>
-                  <button
-                    type="button"
-                    onClick={() => void copyToClipboard(formatOrderNumberDisplay(orderNumber), 'ref')}
-                    className="p-1"
-                    aria-label="Copy payment reference"
-                  >
-                    {copiedField === 'ref' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-amber-500" />}
-                  </button>
-                </div>
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+                <p className="text-xs text-gray-400 mb-2">How to pay:</p>
+                <ol className="text-sm text-white space-y-1">
+                  <li>1. Enter your card details in the form above</li>
+                  <li>
+                    2. Tap <span className="text-[#2ED1B4] font-semibold">Pay {`$${orderTotal.toFixed(2)}`} by card</span>
+                  </li>
+                  <li>3. Stay on peplab.ai — you will see confirmation when payment clears</li>
+                </ol>
               </div>
             </div>
-          </div>
-          )}
-
-          {/* Instructions */}
-          {completedPaymentMethod !== 'cluched' || cardPayError || !cardPaymentIntent ? (
-          <div className="p-4 rounded-xl bg-white/5 border border-white/10 mb-4">
-            <p className="text-xs text-gray-400 mb-2">How to pay:</p>
-            <ol className="text-sm text-white space-y-1">
-              <li>1. Transfer <span className="text-[#2ED1B4] font-bold">${orderTotal.toFixed(2)}</span></li>
-              <li>2. Use <span className="text-amber-500 font-mono">{formatOrderNumberDisplay(orderNumber)}</span> as reference</li>
-              <li>
-                3.{' '}
-                {completedOrderWasPreorder
-                  ? 'We fulfil preorders when stock returns — watch your email for updates.'
-                  : "We'll ship within 24 hours"}
-              </li>
-            </ol>
-          </div>
           ) : (
-          <div className="p-4 rounded-xl bg-white/5 border border-white/10 mb-4">
-            <p className="text-xs text-gray-400 mb-2">How to pay:</p>
-            <ol className="text-sm text-white space-y-1">
-              <li>1. Enter your card details in the form above</li>
-              <li>2. Tap <span className="text-[#2ED1B4] font-semibold">Pay now</span></li>
-              <li>3. Stay on peplab.ai — you will see confirmation when payment clears</li>
-            </ol>
-          </div>
+            <>
+              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 mb-4">
+                <h2 className="text-lg font-bold text-amber-500 text-center mb-1">MAKE PAYMENT</h2>
+                <p className="text-xs text-amber-400 text-center">
+                  Complete your order by making a bank transfer
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 mb-4">
+                <div className="flex justify-between mb-2">
+                  <span className="text-sm text-gray-400">Order #</span>
+                  <span className="text-sm font-mono text-white">{formatOrderNumberDisplay(orderNumber)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-400">Amount to Pay</span>
+                  <span className="text-lg font-bold text-[#2ED1B4]">${orderTotal.toFixed(2)}</span>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-gradient-to-br from-[#2ED1B4]/10 to-[#8B5CF6]/10 border border-[#2ED1B4]/20 mb-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Building2 className="w-5 h-5 text-[#2ED1B4]" />
+                  <span className="font-semibold text-white">Bank Transfer</span>
+                </div>
+
+                {copyNotice && (
+                  <p className="mb-2 text-xs text-amber-200/95 bg-amber-500/15 border border-amber-500/25 rounded-lg px-3 py-2">
+                    {copyNotice}
+                  </p>
+                )}
+
+                <div className="space-y-2">
+                  <div className="p-3 rounded-lg bg-[#8B5CF6]/15 border border-[#8B5CF6]/30">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="text-xs text-[#8B5CF6] font-bold">MOBILE PAYID</p>
+                        <p className="text-sm font-mono text-white">{bankDetails.payid_mobile}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void copyToClipboard(bankDetails.payid_mobile, 'payid_mobile')}
+                        className="p-2 rounded bg-[#8B5CF6]/20"
+                        aria-label="Copy mobile PAYID"
+                      >
+                        {copiedField === 'payid_mobile' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-[#8B5CF6]" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="p-3 rounded-lg bg-black/30 border border-white/10">
+                      <div className="flex justify-between items-start gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-400">BSB</p>
+                          <p className="text-sm font-mono text-white break-all">{bankDetails.bsb}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void copyToClipboard(bankDetails.bsb, 'bsb')}
+                          className="p-2 rounded bg-white/10 shrink-0"
+                          aria-label="Copy BSB"
+                        >
+                          {copiedField === 'bsb' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-gray-400" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-black/30 border border-white/10">
+                      <div className="flex justify-between items-start gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-400">Account</p>
+                          <p className="text-sm font-mono text-white break-all">{bankDetails.account_number}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void copyToClipboard(bankDetails.account_number, 'account')}
+                          className="p-2 rounded bg-white/10 shrink-0"
+                          aria-label="Copy account number"
+                        >
+                          {copiedField === 'account' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-gray-400" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-black/30 border border-white/10">
+                    <div className="flex justify-between items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-400">Account Name</p>
+                        <p className="text-sm text-white">{bankDetails.account_name}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void copyToClipboard(bankDetails.account_name, 'account_name')}
+                        className="p-2 rounded bg-white/10 shrink-0"
+                        aria-label="Copy account name"
+                      >
+                        {copiedField === 'account_name' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-gray-400" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30">
+                    <p className="text-xs text-amber-500 font-bold">Reference (REQUIRED)</p>
+                    <div className="flex justify-between items-center">
+                      <p className="text-sm font-mono text-white font-bold">{formatOrderNumberDisplay(orderNumber)}</p>
+                      <button
+                        type="button"
+                        onClick={() => void copyToClipboard(formatOrderNumberDisplay(orderNumber), 'ref')}
+                        className="p-1"
+                        aria-label="Copy payment reference"
+                      >
+                        {copiedField === 'ref' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-amber-500" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 mb-4">
+                <p className="text-xs text-gray-400 mb-2">How to pay:</p>
+                <ol className="text-sm text-white space-y-1">
+                  <li>1. Transfer <span className="text-[#2ED1B4] font-bold">${orderTotal.toFixed(2)}</span></li>
+                  <li>2. Use <span className="text-amber-500 font-mono">{formatOrderNumberDisplay(orderNumber)}</span> as reference</li>
+                  <li>
+                    3.{' '}
+                    {completedOrderWasPreorder
+                      ? 'We fulfil preorders when stock returns — watch your email for updates.'
+                      : "We'll ship within 24 hours"}
+                  </li>
+                </ol>
+              </div>
+            </>
           )}
 
           {/* Telegram Support */}
@@ -1371,56 +1397,42 @@ export default function Checkout() {
             </div>
           </div>
 
-          {/* Payment method */}
+          {/* Payment method — card only when Cluched is enabled (Abdul: no PayID / bank transfer) */}
           <div className="p-3 rounded-xl bg-gradient-to-br from-[#2ED1B4]/10 to-[#8B5CF6]/10 border border-[#2ED1B4]/20 space-y-2">
             <div className="flex items-center gap-2 mb-1">
-              <Building2 className="w-3.5 h-3.5 text-[#2ED1B4]" />
-              <span className="text-xs font-medium text-white">Payment method</span>
+              <CreditCard className="w-3.5 h-3.5 text-[#2ED1B4]" />
+              <span className="text-xs font-medium text-white">Payment</span>
             </div>
 
-            <label
-              className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${
-                paymentMethod === 'payid'
-                  ? 'border-[#2ED1B4]/50 bg-black/30'
-                  : 'border-white/10 bg-black/20'
-              }`}
-            >
-              <input
-                type="radio"
-                name="payment_method"
-                className="mt-1"
-                checked={paymentMethod === 'payid'}
-                onChange={() => setPaymentMethod('payid')}
-              />
-              <div>
-                <p className="text-sm text-white font-medium">Bank transfer / PayID</p>
-                <p className="text-[10px] text-gray-400">Details shown after you place the order</p>
+            {cluchedEnabled ? (
+              <div className="p-3 rounded-lg border border-[#2ED1B4]/40 bg-black/30">
+                <p className="text-sm text-white font-medium flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-[#2ED1B4]" />
+                  Card, Apple Pay & Google Pay
+                </p>
+                <p className="text-[10px] text-gray-400 mt-1">
+                  Secure checkout on peplab.ai after you place the order
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[9px] text-gray-400">
+                  <span className="px-1.5 py-0.5 rounded bg-white/10">Visa</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white/10">Mastercard</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white/10">Amex</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white/10">Apple Pay</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white/10">Google Pay</span>
+                </div>
               </div>
-            </label>
-
-            {cluchedEnabled && (
-              <label
-                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${
-                  paymentMethod === 'cluched'
-                    ? 'border-[#2ED1B4]/50 bg-black/30'
-                    : 'border-white/10 bg-black/20'
-                }`}
-              >
+            ) : (
+              <label className="flex items-start gap-3 p-3 rounded-lg border border-[#2ED1B4]/50 bg-black/30 cursor-pointer">
                 <input
                   type="radio"
                   name="payment_method"
                   className="mt-1"
-                  checked={paymentMethod === 'cluched'}
-                  onChange={() => setPaymentMethod('cluched')}
+                  checked={paymentMethod === 'payid'}
+                  onChange={() => setPaymentMethod('payid')}
                 />
-                <div className="flex-1">
-                  <p className="text-sm text-white font-medium flex items-center gap-1.5">
-                    <CreditCard className="w-3.5 h-3.5 text-[#2ED1B4]" />
-                    Card / online checkout
-                  </p>
-                  <p className="text-[10px] text-gray-400">
-                    Secure card form on peplab.ai — you will not leave this site
-                  </p>
+                <div>
+                  <p className="text-sm text-white font-medium">Bank transfer / PayID</p>
+                  <p className="text-[10px] text-gray-400">Details shown after you place the order</p>
                 </div>
               </label>
             )}

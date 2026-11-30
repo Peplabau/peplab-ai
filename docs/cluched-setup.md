@@ -3,12 +3,14 @@
 ## What was built
 
 - Checkout can choose **Bank transfer / PayID** or **Card / online checkout** (when public key is set).
-- Card flow follows **PDF Option C** (`@orchestrapay/react` `<PaymentForm />`):
-  place order → Edge Function creates a payment intent → embed form on peplab.ai
-  (browser URL stays peplab.ai) → poll + webhook → `/checkout/complete`.
-- Do **not** use hosted redirect (`pay.orchestrapay.com`) so the link stays on peplab.ai.
-- Webhook marks the order `payment_status=confirmed` / `status=processing` (same as admin “mark paid”).
-- Sandbox still needs a **Sandbox Gateway** connector in Cluched, or the embed shows “No payment methods configured”.
+- **Cards only at checkout** when Cluched is enabled — PayID / bank transfer UI and
+  bank details in confirmation emails are turned off for the card flow.
+- **Cards:** PDF Option C — `<PaymentForm />` on peplab.ai with a **cards-only**
+  `paymentForm` (`VITE_CLUCHED_PAYMENT_FORM_ID=pf_…`, or Stripe `stripe_embedded` fallback).
+- **Apple Pay / Google Pay:** buttons on peplab.ai that **redirect** to the intent’s
+  hosted URL (`pay.orchestrapay.com`).
+- Webhook + status polling mark the order `payment_status=confirmed` / `status=processing`.
+- Live mode: use live `orch_pk_` / `orch_sk_` and ensure Stripe + wallets are enabled on the live tenant.
 
 ## 1. Paste keys
 

@@ -193,6 +193,8 @@ export const getEmailTemplate = async (name: string): Promise<{ subject: string;
 };
 
 // Send order confirmation email
+export type OrderConfirmationPaymentMode = 'card' | 'bank';
+
 export const sendOrderConfirmation = async (
   to: string,
   orderData: {
@@ -202,15 +204,24 @@ export const sendOrderConfirmation = async (
     shipping_address: string;
     customer_phone?: string;
   },
-  /** Same source as checkout success screen — `site_settings.bank_details`. Pass through so email matches UI; otherwise fetched from DB. */
-  bankDetailsOverride?: BankDetails,
+  /**
+   * Card flow: no PayID / bank details in the email.
+   * Bank flow (legacy fallback when card checkout is off): include transfer details.
+   */
+  options?: {
+    paymentMode?: OrderConfirmationPaymentMode;
+    bankDetailsOverride?: BankDetails;
+  },
 ): Promise<{ ok: boolean; error?: string }> => {
+  const paymentMode: OrderConfirmationPaymentMode = options?.paymentMode ?? 'card';
   const displayOrderNo = formatOrderNumberDisplay(orderData.order_number);
-  const [bankResolved, supportLinks] = await Promise.all([
-    bankDetailsOverride ?? getSiteSetting<BankDetails>('bank_details', DEFAULT_BANK_DETAILS),
-    getEmailSupportLinks(),
-  ]);
-  
+  const supportLinks = await getEmailSupportLinks();
+  const bankResolved =
+    paymentMode === 'bank'
+      ? (options?.bankDetailsOverride ??
+        (await getSiteSetting<BankDetails>('bank_details', DEFAULT_BANK_DETAILS)))
+      : null;
+
   const itemRows: OrderItemRow[] =
     Array.isArray(orderData.items) && orderData.items.length > 0
       ? orderData.items.map((it: { name?: string; dosage?: unknown; quantity?: number; price?: number }) => ({
@@ -229,22 +240,46 @@ export const sendOrderConfirmation = async (
     ? `<br><span style="color:${T.muted};">Phone: ${escapeHtml(phone)}</span>`
     : '';
 
-  const defaultBody = `
-    <p style="margin:0 0 20px;text-align:center;font-size:15px;color:${T.text};line-height:1.55;">We've received your order and reserved your items. Transfer the <strong style="color:${T.text};">exact</strong> amount below using the bank details in this email.</p>
-    ${emailCallout(
-      `<span style="font-size:13px;color:${T.muted};text-transform:uppercase;letter-spacing:0.12em;">Amount due</span><br>
-       <span style="font-size:32px;font-weight:800;color:${T.teal};letter-spacing:-0.02em;">$${tot}</span><br>
-       <span style="font-size:13px;color:${T.text};">Order <strong style="color:${T.text};font-family:ui-monospace,Menlo,Consolas,monospace;">${on}</strong></span>`,
-      'info',
-    )}
+  const amountBlock = emailCallout(
+    `<span style="font-size:13px;color:${T.muted};text-transform:uppercase;letter-spacing:0.12em;">Amount due</span><br>
+     <span style="font-size:32px;font-weight:800;color:${T.teal};letter-spacing:-0.02em;">$${tot}</span><br>
+     <span style="font-size:13px;color:${T.text};">Order <strong style="color:${T.text};font-family:ui-monospace,Menlo,Consolas,monospace;">${on}</strong></span>`,
+    'info',
+  );
+
+  const shipBlock = `
     ${itemRows.length ? emailOrderItemsTable(itemRows) : ''}
     <p style="margin:18px 0 6px;text-align:center;font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${T.muted};">Ship to</p>
     <p style="margin:0 0 22px;text-align:center;font-size:14px;color:${T.text};line-height:1.55;">${ship}${phoneHtml}</p>
+  `;
+
+  const defaultBody =
+    paymentMode === 'card'
+      ? `
+    <p style="margin:0 0 20px;text-align:center;font-size:15px;color:${T.text};line-height:1.55;">We've received your order and reserved your items. Complete payment with <strong style="color:${T.text};">card, Apple Pay or Google Pay</strong> on the checkout page — you stay on peplab.ai.</p>
+    ${amountBlock}
+    ${shipBlock}
+    ${emailCallout(
+      `<strong style="color:${T.text};">How to pay</strong><br>
+       <span style="font-size:13px;color:${T.muted};margin-top:8px;display:inline-block;line-height:1.55;text-align:left;">
+         1. Return to the checkout page if you closed it<br>
+         2. Pay by card or use Apple Pay / Google Pay<br>
+         3. You will see confirmation when payment clears
+       </span>`,
+      'info',
+    )}
+    <p style="margin:22px 0 0;text-align:center;font-size:13px;color:${T.muted};line-height:1.55;">We dispatch within <strong style="color:${T.text};">24 hours</strong> of cleared payment.</p>
+    ${emailSupportHelpBlock(supportLinks)}
+  `
+      : `
+    <p style="margin:0 0 20px;text-align:center;font-size:15px;color:${T.text};line-height:1.55;">We've received your order and reserved your items. Transfer the <strong style="color:${T.text};">exact</strong> amount below using the bank details in this email.</p>
+    ${amountBlock}
+    ${shipBlock}
     <p style="margin:0 0 10px;text-align:center;font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${T.muted};">Bank transfer</p>
-    ${emailDetailRow('Mobile PAYID', bankResolved.payid_mobile)}
-    ${emailDetailRow('BSB', bankResolved.bsb)}
-    ${emailDetailRow('Account number', bankResolved.account_number)}
-    ${emailDetailRow('Account name', bankResolved.account_name, false)}
+    ${emailDetailRow('Mobile PAYID', bankResolved!.payid_mobile)}
+    ${emailDetailRow('BSB', bankResolved!.bsb)}
+    ${emailDetailRow('Account number', bankResolved!.account_number)}
+    ${emailDetailRow('Account name', bankResolved!.account_name, false)}
     ${emailCallout(
       `<strong style="color:${T.amber};">Payment reference (required):</strong><br>
        <span style="font-size:20px;font-weight:800;font-family:ui-monospace,Menlo,Consolas,monospace;color:${T.text};letter-spacing:0.04em;">${on}</span><br>
@@ -256,27 +291,33 @@ export const sendOrderConfirmation = async (
   `;
 
   let html = wrapPeplabEmail({
-    preheader: `PEPLAB order ${displayOrderNo} — $${orderData.total.toFixed(2)} due`,
+    preheader:
+      paymentMode === 'card'
+        ? `PEPLAB order ${displayOrderNo} — complete card payment`
+        : `PEPLAB order ${displayOrderNo} — $${orderData.total.toFixed(2)} due`,
     headline: 'Order confirmed',
-    subline: 'Next step: complete your bank transfer using the details below.',
+    subline:
+      paymentMode === 'card'
+        ? 'Next step: complete card payment on peplab.ai.'
+        : 'Next step: complete your bank transfer using the details below.',
     bodyHtml: defaultBody,
     supportLinks,
   });
-  
+
   // Replace placeholders (display without legacy PEP- prefix)
   html = html
     .replace(/{order_number}/g, displayOrderNo)
     .replace(/{total}/g, orderData.total.toFixed(2))
     .replace(/{shipping_address}/g, orderData.shipping_address || '—')
     .replace(/{payid}/g, '')
-    .replace(/{payid_mobile}/g, escapeHtml(bankResolved.payid_mobile))
-    .replace(/{bsb}/g, escapeHtml(bankResolved.bsb))
-    .replace(/{account}/g, escapeHtml(bankResolved.account_number))
-    .replace(/{account_name}/g, escapeHtml(bankResolved.account_name))
+    .replace(/{payid_mobile}/g, escapeHtml(bankResolved?.payid_mobile || ''))
+    .replace(/{bsb}/g, escapeHtml(bankResolved?.bsb || ''))
+    .replace(/{account}/g, escapeHtml(bankResolved?.account_number || ''))
+    .replace(/{account_name}/g, escapeHtml(bankResolved?.account_name || ''))
     .replace(/{trustpilot_url}/g, escapeHtml(CONFIG.TRUSTPILOT.REVIEW_URL));
-  
+
   const subject = `Your PEPLAB Order Confirmation - #${displayOrderNo}`;
-  
+
   const result = await sendEmail({ to, subject, html });
 
   // Mark email as sent in order
