@@ -149,7 +149,10 @@ export default function CluchedPaymentEmbed({
             aria-label="Pay with Google Pay"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden>
-              <path fill="#4285F4" d="M12 11.5v2.9h5.9c-.3 1.4-1.9 4.1-5.9 4.1a6.1 6.1 0 1 1 0-12.2 5.3 5.3 0 0 1 3.7 1.4l2.5-2.4A9.2 9.2 0 0 0 12 2.5 9.5 9.5 0 1 0 12 21.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12z" />
+              <path
+                fill="#4285F4"
+                d="M12 11.5v2.9h5.9c-.3 1.4-1.9 4.1-5.9 4.1a6.1 6.1 0 1 1 0-12.2 5.3 5.3 0 0 1 3.7 1.4l2.5-2.4A9.2 9.2 0 0 0 12 2.5 9.5 9.5 0 1 0 12 21.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12z"
+              />
             </svg>
             <span>Google Pay</span>
           </button>
