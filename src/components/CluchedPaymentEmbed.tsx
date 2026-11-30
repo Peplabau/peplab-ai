@@ -24,11 +24,14 @@ type Props = {
   onFailure?: (message: string) => void;
 };
 
-/** Cards-only form: dashboard `pf_…` if set, else Stripe embedded cards. */
+/**
+ * Cards-only form: dashboard `pf_…` if set, else tenant gateway `stripe`
+ * (this account’s live connector — not `stripe_embedded`).
+ */
 function cardsOnlyPaymentForm(): string | PaymentFormGroup[] {
   const pf = CONFIG.CLUCHED_PAYMENT_FORM_ID.trim();
   if (pf) return pf;
-  return [{ gateways: [{ gatewayName: 'stripe_embedded' }] }];
+  return [{ gateways: [{ gatewayName: 'stripe' }] }];
 }
 
 /**
@@ -46,7 +49,8 @@ export default function CluchedPaymentEmbed({
 }: Props) {
   const navigate = useNavigate();
   const formRef = useRef<PaymentFormHandle>(null);
-  const [formLoaded, setFormLoaded] = useState(false);
+  const [formReady, setFormReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const publicKey = CONFIG.CLUCHED_PUBLIC_KEY;
 
   const goToComplete = () => {
@@ -62,6 +66,23 @@ export default function CluchedPaymentEmbed({
     }
     window.location.assign(checkoutUrl);
   };
+
+  // Clear the spinner once the iframe is up; fail clearly if it never finishes.
+  useEffect(() => {
+    setFormReady(false);
+    setLoadError(null);
+    const timer = window.setTimeout(() => {
+      setFormReady((ready) => {
+        if (!ready) {
+          setLoadError(
+            'Card form is taking too long to load. Try Apple Pay / Google Pay above, or refresh and try again.',
+          );
+        }
+        return ready;
+      });
+    }, 20000);
+    return () => window.clearTimeout(timer);
+  }, [paymentIntent]);
 
   useEffect(() => {
     if (!orderNumber || !email) return;
@@ -167,13 +188,19 @@ export default function CluchedPaymentEmbed({
         </div>
 
         <div className="rounded-xl overflow-hidden bg-white border border-[#2ED1B4]/30">
-          {!formLoaded && (
+          {!formReady && !loadError && (
             <div className="flex items-center gap-2 px-4 py-3 text-sm text-gray-600 border-b border-gray-100">
               <Loader2 className="w-4 h-4 animate-spin" />
               Loading secure card form…
             </div>
           )}
+          {loadError && (
+            <div className="px-4 py-3 text-sm text-rose-600 border-b border-rose-100 bg-rose-50">
+              {loadError}
+            </div>
+          )}
           <PaymentForm
+            key={paymentIntent}
             ref={formRef}
             publicKey={publicKey}
             paymentIntent={paymentIntent}
@@ -184,7 +211,14 @@ export default function CluchedPaymentEmbed({
             style={{ theme: 'minimalist', poweredBy: false }}
             className="w-full min-h-[260px]"
             containerStyle={{ width: '100%', minHeight: 260 }}
-            onLoaded={() => setFormLoaded(true)}
+            onReady={() => {
+              setFormReady(true);
+              setLoadError(null);
+            }}
+            onLoaded={() => {
+              setFormReady(true);
+              setLoadError(null);
+            }}
             onPaymentSuccess={() => goToComplete()}
             onPaymentFailure={(err: PaymentFailureData) => {
               const message =
