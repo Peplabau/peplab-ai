@@ -256,14 +256,14 @@ export const sendOrderConfirmation = async (
   const defaultBody =
     paymentMode === 'card'
       ? `
-    <p style="margin:0 0 20px;text-align:center;font-size:15px;color:${T.text};line-height:1.55;">We've received your order and reserved your items. Complete payment with <strong style="color:${T.text};">card, Apple Pay or Google Pay</strong> on the checkout page — you stay on peplab.ai.</p>
+    <p style="margin:0 0 20px;text-align:center;font-size:15px;color:${T.text};line-height:1.55;">We've received your order and reserved your items. Complete <strong style="color:${T.text};">card payment</strong> on the checkout page — you stay on peplab.ai.</p>
     ${amountBlock}
     ${shipBlock}
     ${emailCallout(
       `<strong style="color:${T.text};">How to pay</strong><br>
        <span style="font-size:13px;color:${T.muted};margin-top:8px;display:inline-block;line-height:1.55;text-align:left;">
          1. Return to the checkout page if you closed it<br>
-         2. Pay by card or use Apple Pay / Google Pay<br>
+         2. Enter your card details and tap Pay<br>
          3. You will see confirmation when payment clears
        </span>`,
       'info',
