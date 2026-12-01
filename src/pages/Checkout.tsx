@@ -564,7 +564,7 @@ export default function Checkout() {
       setOrderComplete(true);
 
       if (paymentMethod === 'cluched' && cluchedEnabled) {
-        // Stay on peplab.ai — embed the payment form (no pay.orchestrapay.com redirect).
+        // PDF Option A — hosted checkout shows every method enabled on the tenant.
         setIsPreparingCard(true);
         setCardPayError(null);
         setCardPaymentIntent(null);
@@ -574,8 +574,13 @@ export default function Checkout() {
             orderNumber: newOrderNumber,
             email: contactEmail.trim(),
           });
+          const hostedUrl = intent.checkoutUrl?.trim() || '';
+          if (hostedUrl) {
+            setCardCheckoutUrl(hostedUrl);
+            window.location.assign(hostedUrl);
+            return;
+          }
           setCardPaymentIntent(intent.paymentIntent);
-          setCardCheckoutUrl(intent.checkoutUrl?.trim() || null);
         } catch (cardErr) {
           console.error('Cluched intent error:', cardErr);
           setCardPayError(
@@ -646,18 +651,28 @@ export default function Checkout() {
             <h2 className="text-lg font-bold text-amber-500 text-center mb-1">MAKE PAYMENT</h2>
             <p className="text-xs text-amber-400 text-center">
               {completedPaymentMethod === 'cluched'
-                ? 'Complete card payment below'
+                ? cardCheckoutUrl
+                  ? 'Taking you to secure checkout…'
+                  : 'Complete card payment below'
                 : 'Complete your order by making a bank transfer'}
             </p>
           </div>
 
           {completedPaymentMethod === 'cluched' && (
             <div className="mb-4 space-y-3">
-              {isPreparingCard && (
+              {(isPreparingCard || cardCheckoutUrl) && (
                 <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center gap-3">
                   <Loader2 className="w-5 h-5 text-[#2ED1B4] animate-spin shrink-0" />
-                  <p className="text-sm text-gray-300">Loading secure card checkout…</p>
+                  <p className="text-sm text-gray-300">Taking you to secure checkout…</p>
                 </div>
+              )}
+              {cardCheckoutUrl && (
+                <a
+                  href={cardCheckoutUrl}
+                  className="block w-full py-3 rounded-xl bg-gradient-to-r from-[#2ED1B4] to-[#8B5CF6] text-white font-semibold text-sm text-center"
+                >
+                  Continue to checkout
+                </a>
               )}
               {cardPayError && (
                 <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 text-left">
