@@ -73,14 +73,72 @@ const CHECKOUT_STYLE: OrchestrapayStyle = {
   },
 };
 
-/** Top to bottom, matching the checkout layout. Card stays the open form. */
-const METHODS = [
-  { gatewayName: 'apple_pay', kind: 'wallet' },
-  { gatewayName: 'stripe_embedded', kind: 'card' },
-  { gatewayName: 'google_pay', kind: 'wallet' },
-  { gatewayName: 'paypal', kind: 'wallet' },
-  { gatewayName: 'airwallex_embedded', kind: 'wallet' },
+/** Shown in the layout, but not connected yet — visual only, not a payment form. */
+const LOCKED_METHODS = [
+  { id: 'apple_pay', label: 'Apple Pay', mark: 'apple' },
+  { id: 'google_pay', label: 'Google Pay', mark: 'google' },
+  { id: 'airwallex', label: 'Airwallex', mark: 'airwallex' },
+  { id: 'crypto', label: 'Crypto', mark: 'crypto' },
 ] as const;
+
+function MethodMark({ mark }: { mark: (typeof LOCKED_METHODS)[number]['mark'] }) {
+  if (mark === 'apple') {
+    return (
+      <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M11.2 8.4c0-1.7 1.4-2.5 1.5-2.6-.8-1.2-2.1-1.3-2.5-1.4-1.1-.1-2.1.6-2.6.6s-1.4-.6-2.3-.6c-1.2 0-2.3.7-2.9 1.8-1.2 2.1-.3 5.3.9 7 .6.8 1.3 1.8 2.2 1.7.9 0 1.2-.6 2.3-.6s1.4.6 2.3.6 1.5-.8 2.1-1.7c.7-.9 1-1.8 1-1.9-.1 0-1.9-.7-1.9-2.9zM9.7 3.6c.5-.6.8-1.4.7-2.2-.7 0-1.5.5-2 .1-.5.6-.9 1.4-.8 2.2.8.1 1.6-.4 2.1-.1z"
+        />
+      </svg>
+    );
+  }
+  if (mark === 'google') {
+    return (
+      <svg viewBox="0 0 18 18" className="h-4 w-4" aria-hidden="true">
+        <path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8c-.2 1.1-.9 2.1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z" />
+        <path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.6-1.9.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3C2.4 16 5.5 18 9 18z" />
+        <path fill="#FBBC05" d="M3.9 10.7c-.2-.6-.3-1.2-.3-1.7s.1-1.2.3-1.7V5H.9C.3 6.2 0 7.6 0 9s.3 2.8.9 4l3-2.3z" />
+        <path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6C13.5.9 11.4 0 9 0 5.5 0 2.4 2 0.9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z" />
+      </svg>
+    );
+  }
+  if (mark === 'airwallex') {
+    return (
+      <svg viewBox="0 0 16 16" className="h-4 w-4 text-[#ff4d4f]" aria-hidden="true">
+        <path fill="currentColor" d="M2 11.5 8 3l6 8.5H2zm3.1-1.4h5.8L8 6.2 5.1 10.1z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 16 16" className="h-4 w-4 text-[#f7931a]" aria-hidden="true">
+      <circle cx="8" cy="8" r="7" fill="currentColor" />
+      <path fill="#fff" d="M10.7 7.1c.2-1.2-.7-1.8-1.9-2.2l.4-1.5-.9-.2-.4 1.5c-.2 0-.5-.1-.7-.1l.4-1.5-.9-.2-.4 1.5-1.4-.4-.3 1 .9.2s.3 0 .3.1l-.6 2.3c0 .1-.1.2-.3.1l-.9-.2-.5 1.1 1.3.3c.2 0 .4.1.6.1l-.4 1.6.9.2.4-1.5c.3.1.5.1.8.2l-.4 1.5.9.2.4-1.6c1.5.3 2.6.2 3.1-1.2.4-1.1 0-1.7-.8-2.1.6-.1 1-0.5 1.1-1.3zm-2 2.8c-.3 1.1-2.1.5-2.7.4l.5-1.9c.6.2 2.5.4 2.2 1.5zm.3-2.8c-.3 1-1.6.5-2.1.4l.4-1.7c.5.1 1.9.3 1.7 1.3z" />
+    </svg>
+  );
+}
+
+function LockedMethod({
+  label,
+  mark,
+}: {
+  label: string;
+  mark: (typeof LOCKED_METHODS)[number]['mark'];
+}) {
+  return (
+    <button
+      type="button"
+      disabled
+      aria-disabled="true"
+      className="flex w-full cursor-not-allowed items-center rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-[15px] font-semibold text-gray-400 shadow-sm"
+    >
+      <span className="flex flex-1 items-center justify-center gap-2 opacity-60">
+        <MethodMark mark={mark} />
+        {label}
+      </span>
+      <Lock className="h-3.5 w-3.5 shrink-0" />
+    </button>
+  );
+}
 
 export default function CluchedPaymentEmbed({
   orderNumber,
@@ -144,43 +202,56 @@ export default function CluchedPaymentEmbed({
       </div>
       <p className="text-sm font-medium text-white">Pay by card or Apple Pay</p>
 
-      {METHODS.map((method) => (
-        <div
-          key={method.gatewayName}
-          className={
-            method.kind === 'card'
-              ? 'overflow-hidden rounded-2xl bg-white shadow-sm'
-              : 'overflow-hidden rounded-xl bg-white shadow-sm'
-          }
-        >
-          {method.kind === 'card' && !cardReady && (
-            <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-3 text-sm text-gray-600">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading secure payment form…
-            </div>
-          )}
-          <PaymentForm
-            publicKey={publicKey}
-            paymentIntent={paymentIntent}
-            paymentForm={[{ gateways: [{ gatewayName: method.gatewayName }] }]}
-            apiVersion="v202607"
-            locale="en"
-            saveCardsOnFile="never"
-            style={CHECKOUT_STYLE}
-            className="w-full"
-            containerStyle={{
-              width: '100%',
-              minHeight: method.kind === 'card' ? 280 : 56,
-            }}
-            onLoaded={() => {
-              if (method.kind === 'card') setCardReady(true);
-            }}
-            onPaymentSuccess={() => {
-              goToComplete();
-            }}
-          />
-        </div>
-      ))}
+      <LockedMethod label="Apple Pay" mark="apple" />
+
+      <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
+        {!cardReady && (
+          <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-3 text-sm text-gray-600">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Loading secure payment form…
+          </div>
+        )}
+        <PaymentForm
+          publicKey={publicKey}
+          paymentIntent={paymentIntent}
+          paymentForm={[{ gateways: [{ gatewayName: 'stripe_embedded' }] }]}
+          apiVersion="v202607"
+          locale="en"
+          saveCardsOnFile="never"
+          style={CHECKOUT_STYLE}
+          className="w-full"
+          containerStyle={{ width: '100%', minHeight: 280 }}
+          onLoaded={() => setCardReady(true)}
+          onPaymentSuccess={() => {
+            goToComplete();
+          }}
+        />
+      </div>
+
+      <LockedMethod label="Google Pay" mark="google" />
+
+      <div className="overflow-hidden rounded-xl bg-white shadow-sm">
+        <PaymentForm
+          publicKey={publicKey}
+          paymentIntent={paymentIntent}
+          paymentForm={[{ gateways: [{ gatewayName: 'paypal' }] }]}
+          apiVersion="v202607"
+          locale="en"
+          saveCardsOnFile="never"
+          style={CHECKOUT_STYLE}
+          className="w-full"
+          containerStyle={{ width: '100%', minHeight: 56 }}
+          onPaymentSuccess={() => {
+            goToComplete();
+          }}
+        />
+      </div>
+
+      {LOCKED_METHODS.filter((method) => method.id !== 'apple_pay' && method.id !== 'google_pay').map(
+        (method) => (
+          <LockedMethod key={method.id} label={method.label} mark={method.mark} />
+        ),
+      )}
 
       <p className="flex items-start gap-2 text-xs leading-relaxed text-gray-400">
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
