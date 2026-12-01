@@ -128,6 +128,7 @@ export default function CluchedPaymentEmbed({
 }: Props) {
   const navigate = useNavigate();
   const [cardReady, setCardReady] = useState(false);
+  const [applePayOpen, setApplePayOpen] = useState(false);
   const [airwallexOpen, setAirwallexOpen] = useState(false);
   const publicKey = CONFIG.CLUCHED_PUBLIC_KEY;
 
@@ -184,22 +185,40 @@ export default function CluchedPaymentEmbed({
       </div>
       <p className="text-sm font-medium text-white">Pay by card or Apple Pay</p>
 
-      <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-        <PaymentForm
-          publicKey={publicKey}
-          paymentIntent={paymentIntent}
-          paymentForm={[{ gateways: [{ gatewayName: 'apple_pay' }] }]}
-          apiVersion="v202607"
-          locale="en"
-          saveCardsOnFile="never"
-          style={CHECKOUT_STYLE}
-          className="w-full"
-          containerStyle={{ width: '100%', minHeight: 56 }}
-          onPaymentSuccess={() => {
-            goToComplete();
-          }}
-        />
-      </div>
+      <button
+        type="button"
+        aria-expanded={applePayOpen}
+        onClick={() => setApplePayOpen((open) => !open)}
+        className={`flex w-full items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3.5 text-[15px] font-semibold text-gray-900 shadow-sm ${
+          applePayOpen ? 'border-[#5b4dff]' : 'border-gray-200'
+        }`}
+      >
+        <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M11.2 8.4c0-1.7 1.4-2.5 1.5-2.6-.8-1.2-2.1-1.3-2.5-1.4-1.1-.1-2.1.6-2.6.6s-1.4-.6-2.3-.6c-1.2 0-2.3.7-2.9 1.8-1.2 2.1-.3 5.3.9 7 .6.8 1.3 1.8 2.2 1.7.9 0 1.2-.6 2.3-.6s1.4.6 2.3.6 1.5-.8 2.1-1.7c.7-.9 1-1.8 1-1.9-.1 0-1.9-.7-1.9-2.9zM9.7 3.6c.5-.6.8-1.4.7-2.2-.7 0-1.5.5-2 .1-.5.6-.9 1.4-.8 2.2.8.1 1.6-.4 2.1-.1z"
+          />
+        </svg>
+        Apple Pay
+      </button>
+      {applePayOpen && (
+        <div className="overflow-hidden rounded-xl bg-white shadow-sm">
+          <PaymentForm
+            publicKey={publicKey}
+            paymentIntent={paymentIntent}
+            paymentForm={[{ gateways: [{ gatewayName: 'apple_pay' }] }]}
+            apiVersion="v202607"
+            locale="en"
+            saveCardsOnFile="never"
+            style={CHECKOUT_STYLE}
+            className="w-full"
+            containerStyle={{ width: '100%', minHeight: 56 }}
+            onPaymentSuccess={() => {
+              goToComplete();
+            }}
+          />
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
         {!cardReady && (
@@ -248,19 +267,14 @@ export default function CluchedPaymentEmbed({
         type="button"
         aria-expanded={airwallexOpen}
         onClick={() => setAirwallexOpen((open) => !open)}
-        className={`flex w-full flex-wrap items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3.5 text-[15px] font-semibold text-gray-900 shadow-sm ${
+        className={`flex w-full items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3.5 text-[15px] font-semibold text-gray-900 shadow-sm ${
           airwallexOpen ? 'border-[#5b4dff]' : 'border-gray-200'
         }`}
       >
-        <span className="text-[13px] font-black italic tracking-tight text-[#1a1f71]">VISA</span>
-        <span className="flex items-center" aria-hidden="true">
-          <span className="h-3.5 w-3.5 rounded-full bg-[#eb001b]" />
-          <span className="-ml-1.5 h-3.5 w-3.5 rounded-full bg-[#f79e1b] opacity-90" />
-        </span>
-        <span className="rounded bg-[#2e77bc] px-1 py-0.5 text-[9px] font-bold leading-none text-white">
-          AMEX
-        </span>
-        <span>Visa, Mastercard, Amex</span>
+        <svg viewBox="0 0 16 16" className="h-4 w-4 text-[#ff4d4f]" aria-hidden="true">
+          <path fill="currentColor" d="M2 11.5 8 3l6 8.5H2zm3.1-1.4h5.8L8 6.2 5.1 10.1z" />
+        </svg>
+        Airwallex
       </button>
       {airwallexOpen && (
         <div className="overflow-hidden rounded-xl bg-white shadow-sm">
