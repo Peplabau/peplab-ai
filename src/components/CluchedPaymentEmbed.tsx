@@ -75,11 +75,22 @@ const CHECKOUT_STYLE: OrchestrapayStyle = {
 
 /** Shown in the layout, but not connected yet — visual only, not a payment form. */
 const LOCKED_METHODS = [
+  { id: 'apple_pay', label: 'Apple Pay', mark: 'apple' },
   { id: 'google_pay', label: 'Google Pay', mark: 'google' },
   { id: 'crypto', label: 'Crypto', mark: 'crypto' },
 ] as const;
 
 function MethodMark({ mark }: { mark: (typeof LOCKED_METHODS)[number]['mark'] }) {
+  if (mark === 'apple') {
+    return (
+      <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M11.2 8.4c0-1.7 1.4-2.5 1.5-2.6-.8-1.2-2.1-1.3-2.5-1.4-1.1-.1-2.1.6-2.6.6s-1.4-.6-2.3-.6c-1.2 0-2.3.7-2.9 1.8-1.2 2.1-.3 5.3.9 7 .6.8 1.3 1.8 2.2 1.7.9 0 1.2-.6 2.3-.6s1.4.6 2.3.6 1.5-.8 2.1-1.7c.7-.9 1-1.8 1-1.9-.1 0-1.9-.7-1.9-2.9zM9.7 3.6c.5-.6.8-1.4.7-2.2-.7 0-1.5.5-2 .1-.5.6-.9 1.4-.8 2.2.8.1 1.6-.4 2.1-.1z"
+        />
+      </svg>
+    );
+  }
   if (mark === 'google') {
     return (
       <svg viewBox="0 0 18 18" className="h-4 w-4" aria-hidden="true">
@@ -128,7 +139,6 @@ export default function CluchedPaymentEmbed({
 }: Props) {
   const navigate = useNavigate();
   const [cardReady, setCardReady] = useState(false);
-  const [applePayOpen, setApplePayOpen] = useState(false);
   const [airwallexOpen, setAirwallexOpen] = useState(false);
   const publicKey = CONFIG.CLUCHED_PUBLIC_KEY;
 
@@ -185,40 +195,7 @@ export default function CluchedPaymentEmbed({
       </div>
       <p className="text-sm font-medium text-white">Pay by card or Apple Pay</p>
 
-      <button
-        type="button"
-        aria-expanded={applePayOpen}
-        onClick={() => setApplePayOpen((open) => !open)}
-        className={`flex w-full items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3.5 text-[15px] font-semibold text-gray-900 shadow-sm ${
-          applePayOpen ? 'border-[#5b4dff]' : 'border-gray-200'
-        }`}
-      >
-        <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M11.2 8.4c0-1.7 1.4-2.5 1.5-2.6-.8-1.2-2.1-1.3-2.5-1.4-1.1-.1-2.1.6-2.6.6s-1.4-.6-2.3-.6c-1.2 0-2.3.7-2.9 1.8-1.2 2.1-.3 5.3.9 7 .6.8 1.3 1.8 2.2 1.7.9 0 1.2-.6 2.3-.6s1.4.6 2.3.6 1.5-.8 2.1-1.7c.7-.9 1-1.8 1-1.9-.1 0-1.9-.7-1.9-2.9zM9.7 3.6c.5-.6.8-1.4.7-2.2-.7 0-1.5.5-2 .1-.5.6-.9 1.4-.8 2.2.8.1 1.6-.4 2.1-.1z"
-          />
-        </svg>
-        Apple Pay
-      </button>
-      {applePayOpen && (
-        <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-          <PaymentForm
-            publicKey={publicKey}
-            paymentIntent={paymentIntent}
-            paymentForm={[{ gateways: [{ gatewayName: 'apple_pay' }] }]}
-            apiVersion="v202607"
-            locale="en"
-            saveCardsOnFile="never"
-            style={CHECKOUT_STYLE}
-            className="w-full"
-            containerStyle={{ width: '100%', minHeight: 56 }}
-            onPaymentSuccess={() => {
-              goToComplete();
-            }}
-          />
-        </div>
-      )}
+      <LockedMethod label="Apple Pay" mark="apple" />
 
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
         {!cardReady && (
