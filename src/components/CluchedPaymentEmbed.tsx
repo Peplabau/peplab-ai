@@ -77,7 +77,6 @@ const CHECKOUT_STYLE: OrchestrapayStyle = {
 const LOCKED_METHODS = [
   { id: 'apple_pay', label: 'Apple Pay', mark: 'apple' },
   { id: 'google_pay', label: 'Google Pay', mark: 'google' },
-  { id: 'airwallex', label: 'Airwallex', mark: 'airwallex' },
   { id: 'crypto', label: 'Crypto', mark: 'crypto' },
 ] as const;
 
@@ -99,13 +98,6 @@ function MethodMark({ mark }: { mark: (typeof LOCKED_METHODS)[number]['mark'] })
         <path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.6-1.9.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3C2.4 16 5.5 18 9 18z" />
         <path fill="#FBBC05" d="M3.9 10.7c-.2-.6-.3-1.2-.3-1.7s.1-1.2.3-1.7V5H.9C.3 6.2 0 7.6 0 9s.3 2.8.9 4l3-2.3z" />
         <path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6C13.5.9 11.4 0 9 0 5.5 0 2.4 2 0.9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z" />
-      </svg>
-    );
-  }
-  if (mark === 'airwallex') {
-    return (
-      <svg viewBox="0 0 16 16" className="h-4 w-4 text-[#ff4d4f]" aria-hidden="true">
-        <path fill="currentColor" d="M2 11.5 8 3l6 8.5H2zm3.1-1.4h5.8L8 6.2 5.1 10.1z" />
       </svg>
     );
   }
@@ -247,11 +239,24 @@ export default function CluchedPaymentEmbed({
         />
       </div>
 
-      {LOCKED_METHODS.filter((method) => method.id !== 'apple_pay' && method.id !== 'google_pay').map(
-        (method) => (
-          <LockedMethod key={method.id} label={method.label} mark={method.mark} />
-        ),
-      )}
+      <div className="overflow-hidden rounded-xl bg-white shadow-sm">
+        <PaymentForm
+          publicKey={publicKey}
+          paymentIntent={paymentIntent}
+          paymentForm={[{ gateways: [{ gatewayName: 'airwallex_embedded' }] }]}
+          apiVersion="v202607"
+          locale="en"
+          saveCardsOnFile="never"
+          style={CHECKOUT_STYLE}
+          className="w-full"
+          containerStyle={{ width: '100%', minHeight: 56 }}
+          onPaymentSuccess={() => {
+            goToComplete();
+          }}
+        />
+      </div>
+
+      <LockedMethod label="Crypto" mark="crypto" />
 
       <p className="flex items-start gap-2 text-xs leading-relaxed text-gray-400">
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
