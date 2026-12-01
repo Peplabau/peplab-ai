@@ -136,6 +136,7 @@ export default function Checkout() {
   const [cardPayError, setCardPayError] = useState<string | null>(null);
   const [isPreparingCard, setIsPreparingCard] = useState(false);
   const [cardPaymentIntent, setCardPaymentIntent] = useState<string | null>(null);
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
 
   const [bankDetails, setBankDetails] = useState<BankDetails>(DEFAULT_BANK_DETAILS);
 
@@ -558,12 +559,14 @@ export default function Checkout() {
         setIsPreparingCard(true);
         setCardPayError(null);
         setCardPaymentIntent(null);
+        setCardCheckoutUrl(null);
         try {
           const intent = await createCluchedPaymentIntent({
             orderNumber: newOrderNumber,
             email: contactEmail.trim(),
           });
           setCardPaymentIntent(intent.paymentIntent);
+          setCardCheckoutUrl(intent.checkoutUrl?.trim() || null);
         } catch (cardErr) {
           console.error('Cluched intent error:', cardErr);
           setCardPayError(
@@ -660,6 +663,7 @@ export default function Checkout() {
                   orderNumber={orderNumber}
                   email={contactEmail.trim()}
                   paymentIntent={cardPaymentIntent}
+                  checkoutUrl={cardCheckoutUrl || undefined}
                   onFailure={(message) => setCardPayError(message)}
                 />
               )}
