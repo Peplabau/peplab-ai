@@ -10,7 +10,7 @@ type Props = {
   email: string;
   /** `pi_…` from our server (Cluched create-intent). */
   paymentIntent: string;
-  /** Hosted checkout URL (PDF Option A) for Apple Pay, Google Pay, and PayPal. */
+  /** Hosted checkout URL (PDF Option A) for Apple Pay and Google Pay. */
   checkoutUrl?: string;
   /** Setup errors only — payment-attempt errors stay inside the embed. */
   onFailure?: (message: string) => void;
@@ -82,7 +82,7 @@ const LOCKED_METHODS = [
   { id: 'crypto', label: 'Crypto', mark: 'crypto' },
 ] as const;
 
-type MethodMarkName = (typeof LOCKED_METHODS)[number]['mark'] | 'paypal';
+type MethodMarkName = (typeof LOCKED_METHODS)[number]['mark'];
 
 function MethodMark({ mark }: { mark: MethodMarkName }) {
   if (mark === 'apple') {
@@ -102,14 +102,6 @@ function MethodMark({ mark }: { mark: MethodMarkName }) {
         <path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.6-1.9.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3C2.4 16 5.5 18 9 18z" />
         <path fill="#FBBC05" d="M3.9 10.7c-.2-.6-.3-1.2-.3-1.7s.1-1.2.3-1.7V5H.9C.3 6.2 0 7.6 0 9s.3 2.8.9 4l3-2.3z" />
         <path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6C13.5.9 11.4 0 9 0 5.5 0 2.4 2 0.9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z" />
-      </svg>
-    );
-  }
-  if (mark === 'paypal') {
-    return (
-      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-        <path fill="#003087" d="M7.2 21.5 8.6 13H5.8c-.5 0-.8-.4-.7-.9L7.4 2.6c.1-.4.4-.6.8-.6h6.6c2.2 0 3.8.6 4.6 1.7.8 1.1.9 2.6.3 4.4-.1.3-.2.6-.3.9-.7 2.2-2.1 3.3-4.3 3.5h-2.3c-.4 0-.8.3-.9.7l-.9 5.6c-.1.4-.4.7-.8.7H7.2z" />
-        <path fill="#009cde" d="M19.4 6.8c-.1.3-.2.7-.4 1.1-1.2 3.6-4.1 4.8-8.1 4.8H9.4c-.5 0-.9.4-1 .9L7.2 21.5h3.1c.4 0 .7-.3.8-.6l.8-5.1c.1-.4.4-.7.8-.7h2.3c3.4 0 6.1-1.4 6.9-5.4.3-1.6.1-2.9-.7-3.9-.2-.1-.4-.1-.8-.1z" />
       </svg>
     );
   }
@@ -257,11 +249,22 @@ export default function CluchedPaymentEmbed({
         onClick={hostedUrl ? openHostedCheckout : undefined}
       />
 
-      <LockedMethod
-        label="PayPal"
-        mark="paypal"
-        onClick={hostedUrl ? openHostedCheckout : undefined}
-      />
+      <div className="overflow-hidden rounded-xl bg-white shadow-sm">
+        <PaymentForm
+          publicKey={publicKey}
+          paymentIntent={paymentIntent}
+          paymentForm={[{ gateways: [{ gatewayName: 'paypal' }] }]}
+          apiVersion="v202607"
+          locale="en"
+          saveCardsOnFile="never"
+          style={CHECKOUT_STYLE}
+          className="w-full"
+          containerStyle={{ width: '100%', minHeight: 56 }}
+          onPaymentSuccess={() => {
+            goToComplete();
+          }}
+        />
+      </div>
 
       <button
         type="button"
