@@ -334,6 +334,7 @@ export default function Checkout() {
     setIsSubmitting(true);
     setSubmitError(null);
     setOrderEmailNotice(null);
+    let openedHostedCheckout = false;
 
     try {
       // No address/postcode validation at checkout — admin can correct delivery details later.
@@ -561,11 +562,9 @@ export default function Checkout() {
         shipping: shippingCost,
       });
       setCompletedPaymentMethod(paymentMethod);
-      setOrderComplete(true);
 
       if (paymentMethod === 'cluched' && cluchedEnabled) {
-        // PDF Option A — hosted checkout shows every method enabled on the tenant.
-        setIsPreparingCard(true);
+        // PDF Option A — leave this page only when the hosted checkout URL is ready.
         setCardPayError(null);
         setCardPaymentIntent(null);
         setCardCheckoutUrl(null);
@@ -576,7 +575,7 @@ export default function Checkout() {
           });
           const hostedUrl = intent.checkoutUrl?.trim() || '';
           if (hostedUrl) {
-            setCardCheckoutUrl(hostedUrl);
+            openedHostedCheckout = true;
             window.location.assign(hostedUrl);
             return;
           }
@@ -588,15 +587,15 @@ export default function Checkout() {
               ? cardErr.message
               : 'Card checkout could not start. Please try again or contact support.',
           );
-        } finally {
-          setIsPreparingCard(false);
         }
       }
+
+      setOrderComplete(true);
     } catch (err) {
       console.error('Order submission error:', err);
       setSubmitError('Failed to create order. Please try again.');
     } finally {
-      setIsSubmitting(false);
+      if (!openedHostedCheckout) setIsSubmitting(false);
     }
   };
 
@@ -1421,7 +1420,7 @@ export default function Checkout() {
                   Card / online checkout
                 </p>
                 <p className="text-[10px] text-gray-400 mt-1">
-                  Secure card form on peplab.ai after you place the order
+                  Place order opens secure checkout with every payment option
                 </p>
               </div>
             ) : (
@@ -1470,7 +1469,7 @@ export default function Checkout() {
             {isSubmitting ? (
               <span className="flex items-center justify-center gap-2">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Processing...
+                {paymentMethod === 'cluched' && cluchedEnabled ? 'Opening secure checkout...' : 'Processing...'}
               </span>
             ) : paymentMethod === 'cluched' && cluchedEnabled ? (
               `Place order & pay — $${finalTotal.toFixed(2)}`
