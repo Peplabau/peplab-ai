@@ -629,15 +629,14 @@ export default function Checkout() {
             </div>
           )}
 
-          {/* MAKE PAYMENT Reminder */}
+          {completedPaymentMethod !== 'cluched' && (
           <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 mb-4">
             <h2 className="text-lg font-bold text-amber-500 text-center mb-1">MAKE PAYMENT</h2>
             <p className="text-xs text-amber-400 text-center">
-              {completedPaymentMethod === 'cluched'
-                ? 'Complete card payment below'
-                : 'Complete your order by making a bank transfer'}
+              Complete your order by making a bank transfer
             </p>
           </div>
+          )}
 
           {completedPaymentMethod === 'cluched' && (
             <div className="mb-4 space-y-3">
