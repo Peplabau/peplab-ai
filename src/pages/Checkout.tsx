@@ -569,7 +569,7 @@ export default function Checkout() {
           setCardPayError(
             cardErr instanceof Error
               ? cardErr.message
-              : 'Card checkout could not start. Use bank transfer below, or try again.',
+              : 'Card checkout could not start. Please try again or contact support.',
           );
         } finally {
           setIsPreparingCard(false);
@@ -629,14 +629,15 @@ export default function Checkout() {
             </div>
           )}
 
-          {completedPaymentMethod !== 'cluched' && (
+          {/* MAKE PAYMENT Reminder */}
           <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 mb-4">
             <h2 className="text-lg font-bold text-amber-500 text-center mb-1">MAKE PAYMENT</h2>
             <p className="text-xs text-amber-400 text-center">
-              Complete your order by making a bank transfer
+              {completedPaymentMethod === 'cluched'
+                ? 'Complete card payment below'
+                : 'Complete your order by making a bank transfer'}
             </p>
           </div>
-          )}
 
           {completedPaymentMethod === 'cluched' && (
             <div className="mb-4 space-y-3">

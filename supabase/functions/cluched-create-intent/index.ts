@@ -109,11 +109,11 @@ Deno.serve(async (req: Request) => {
         : [{ url: webhookUrl }],
     });
 
-    // payment_intent → cards embed on peplab.ai
-    // url (hosted) → Apple Pay / Google Pay redirect buttons
+    // PDF Option C: payment_intent (pi_…) for <PaymentForm /> on peplab.ai
+    // url is hosted Option A — returned if present, not required for embed
     const paymentIntent = String(intent.payment_intent || "");
     const checkoutUrl = String(intent.url || "");
-    if (!paymentIntent || !checkoutUrl) {
+    if (!paymentIntent) {
       return json({ error: "Payment provider returned an incomplete response" }, 502);
     }
 
