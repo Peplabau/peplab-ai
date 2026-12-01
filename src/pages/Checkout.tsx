@@ -547,7 +547,6 @@ export default function Checkout() {
         });
       }
 
-      clearCart();
       trackGoogleAdsPurchase(finalOrderTotal, newOrderNumber);
       trackAddPaymentInfo({
         items: purchasedItems,
@@ -577,6 +576,7 @@ export default function Checkout() {
           if (hostedUrl) {
             openedHostedCheckout = true;
             window.location.assign(hostedUrl);
+            clearCart();
             return;
           }
           setCardPaymentIntent(intent.paymentIntent);
@@ -590,6 +590,7 @@ export default function Checkout() {
         }
       }
 
+      clearCart();
       setOrderComplete(true);
     } catch (err) {
       console.error('Order submission error:', err);
@@ -883,6 +884,22 @@ export default function Checkout() {
           </main>
         </div>
       </>
+    );
+  }
+
+  // Cart is cleared just before leaving for hosted checkout. Keep the button
+  // loader on screen instead of flashing the empty-cart page.
+  if (items.length === 0 && isSubmitting) {
+    return (
+      <div className="min-h-screen bg-[#070A12] flex flex-col">
+        <ContentPageHeader />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="flex items-center gap-2 text-sm text-gray-300">
+            <Loader2 className="w-4 h-4 animate-spin text-[#2ED1B4]" />
+            Opening secure checkout...
+          </div>
+        </div>
+      </div>
     );
   }
 
