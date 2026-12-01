@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { 
   ArrowLeft, 
   Truck, 
@@ -139,6 +139,15 @@ export default function Checkout() {
   const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
 
   const [bankDetails, setBankDetails] = useState<BankDetails>(DEFAULT_BANK_DETAILS);
+
+  // Place order swaps a long form for the payment screen but keeps the old scroll
+  // position, so the card form sits above the fold. Jump to the top when it appears.
+  useLayoutEffect(() => {
+    if (!orderComplete) return;
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [orderComplete, isPreparingCard, cardPaymentIntent]);
 
   // Resolve auth + saved shipping BEFORE painting the form (avoids empty→filled glitch).
   useEffect(() => {
