@@ -128,6 +128,7 @@ export default function CluchedPaymentEmbed({
 }: Props) {
   const navigate = useNavigate();
   const [cardReady, setCardReady] = useState(false);
+  const [airwallexOpen, setAirwallexOpen] = useState(false);
   const publicKey = CONFIG.CLUCHED_PUBLIC_KEY;
 
   const goToComplete = () => {
@@ -243,22 +244,42 @@ export default function CluchedPaymentEmbed({
         />
       </div>
 
-      <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-        <PaymentForm
-          publicKey={publicKey}
-          paymentIntent={paymentIntent}
-          paymentForm={[{ gateways: [{ gatewayName: 'airwallex_embedded' }] }]}
-          apiVersion="v202607"
-          locale="en"
-          saveCardsOnFile="never"
-          style={CHECKOUT_STYLE}
-          className="w-full"
-          containerStyle={{ width: '100%', minHeight: 56 }}
-          onPaymentSuccess={() => {
-            goToComplete();
-          }}
-        />
-      </div>
+      <button
+        type="button"
+        aria-expanded={airwallexOpen}
+        onClick={() => setAirwallexOpen((open) => !open)}
+        className={`flex w-full flex-wrap items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3.5 text-[15px] font-semibold text-gray-900 shadow-sm ${
+          airwallexOpen ? 'border-[#5b4dff]' : 'border-gray-200'
+        }`}
+      >
+        <span className="text-[13px] font-black italic tracking-tight text-[#1a1f71]">VISA</span>
+        <span className="flex items-center" aria-hidden="true">
+          <span className="h-3.5 w-3.5 rounded-full bg-[#eb001b]" />
+          <span className="-ml-1.5 h-3.5 w-3.5 rounded-full bg-[#f79e1b] opacity-90" />
+        </span>
+        <span className="rounded bg-[#2e77bc] px-1 py-0.5 text-[9px] font-bold leading-none text-white">
+          AMEX
+        </span>
+        <span>Visa, Mastercard, Amex</span>
+      </button>
+      {airwallexOpen && (
+        <div className="overflow-hidden rounded-xl bg-white shadow-sm">
+          <PaymentForm
+            publicKey={publicKey}
+            paymentIntent={paymentIntent}
+            paymentForm={[{ gateways: [{ gatewayName: 'airwallex_embedded' }] }]}
+            apiVersion="v202607"
+            locale="en"
+            saveCardsOnFile="never"
+            style={CHECKOUT_STYLE}
+            className="w-full"
+            containerStyle={{ width: '100%', minHeight: 220 }}
+            onPaymentSuccess={() => {
+              goToComplete();
+            }}
+          />
+        </div>
+      )}
 
       <LockedMethod label="Crypto" mark="crypto" />
 
