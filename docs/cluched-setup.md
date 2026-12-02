@@ -1,43 +1,55 @@
 # Cluched Orchestration setup (PEPLAB)
 
-## What was built
+Verified against **Custom Orchestration Guide (1).pdf** (v1.0, API `v202607`).
 
-- Checkout can choose **Bank transfer / PayID** or **Card / online checkout** (when public key is set).
-- **Cards only at checkout** when Cluched is enabled — PayID / bank transfer UI and
-  bank details in confirmation emails are turned off for the card flow.
-- **Cards:** PDF Option C — `<PaymentForm />` on peplab.ai with a **cards-only**
-  `paymentForm` (`VITE_CLUCHED_PAYMENT_FORM_ID=pf_…`, or Stripe `stripe_embedded` fallback).
-- **Apple Pay / Google Pay:** buttons on peplab.ai that **redirect** to the intent’s
-  hosted URL (`pay.orchestrapay.com`).
-- Webhook + status polling mark the order `payment_status=confirmed` / `status=processing`.
-- Live mode: use live `orch_pk_` / `orch_sk_` and ensure Stripe + wallets are enabled on the live tenant.
+## Integration method (PDF ch. 4)
 
-## 1. Paste keys
+We use **Option C — React `<PaymentForm />`** (`@orchestrapay/react`):
 
-### Local / Vercel (public only)
+| PDF requirement | Our implementation |
+|-----------------|-------------------|
+| Create intent on server with **secret** key | Edge `cluched-create-intent` |
+| Amount from order (not browser) | Order row `total` → cents |
+| `return_url` + `webhooks` + `idempotency_key` | Set on intent create |
+| Browser: **public** key only (`orch_pk_…`) | `VITE_CLUCHED_PUBLIC_KEY` |
+| Pass `paymentIntent` (`pi_…`) into `<PaymentForm />` | `CluchedPaymentEmbed` |
+| Stay on peplab.ai | Embed, no hosted redirect |
+| `onPaymentSuccess` = UX only | Navigate to complete |
+| Mark paid from **webhook** (+ status poll) | `cluched-webhook` + `cluched-order-status` |
+| Optional `paymentForm` (`pf_…` or inline gateways) | `pf_…` if set; else `stripe_embedded` + `apple_pay` + `google_pay` |
+
+## Payment methods (PDF ch. 9.5)
+
+- **With `VITE_CLUCHED_PAYMENT_FORM_ID=pf_…`:** dashboard form (Cluched-configured).
+- **Without `pf_…` (current):** inline form:
+  - `stripe_embedded` — Stripe Embedded card (Abdul)
+  - `apple_pay` / `google_pay` — official embed wallets (Cluched: enabled on tenant)
+
+No custom Apple/Google buttons. No PayID on card checkout / card emails.
+
+## 1. Keys
+
+### Vercel / local (public only)
 
 ```env
 VITE_CLUCHED_PUBLIC_KEY=orch_pk_…
+# optional:
+# VITE_CLUCHED_PAYMENT_FORM_ID=pf_…
 ```
 
-**Vercel:** add `VITE_CLUCHED_PUBLIC_KEY` under Project → Settings → Environment Variables
-(Production). Vite bakes this in at **build** time, so the next Git push to the
-production branch (usually `main`) triggers an auto-redeploy that picks up the key.
-A dashboard-only “Redeploy” is not required if Git integration is connected.
+Vite bakes `VITE_*` at **build** time — push to `main` (or redeploy) after changing.
 
-### Supabase → Project Settings → Edge Functions → Secrets
+### Supabase Edge Secrets
 
 | Secret | Value |
 |--------|--------|
 | `CLUCHED_SECRET_KEY` | `orch_sk_…` |
-| `CLUCHED_WEBHOOK_SECRET` | generate with `openssl rand -hex 32` (never commit the real value) |
-| `CLUCHED_API_BASE` | `https://api-eu1.orchestrapay.com` (change if your key region is `us1` / `eg1`) |
+| `CLUCHED_WEBHOOK_SECRET` | `openssl rand -hex 32` |
+| `CLUCHED_API_BASE` | `https://api-eu1.orchestrapay.com` (match key region) |
 | `CLUCHED_API_VERSION` | `v202607` |
 | `CLUCHED_APP_URL` | `https://peplab.ai` |
 
-Match `CLUCHED_API_BASE` to the region in your key prefix (`orch_sk_live_eu1_…` → `api-eu1`).
-
-## 2. Deploy database + functions
+## 2. Deploy
 
 ```bash
 supabase db push
@@ -46,13 +58,11 @@ supabase functions deploy cluched-webhook
 supabase functions deploy cluched-order-status
 ```
 
-Webhook URL (auto-registered per intent):
+Webhook (per intent): `https://<project>.supabase.co/functions/v1/cluched-webhook`
 
-`https://dbhoyrqehxbjvdvddixc.supabase.co/functions/v1/cluched-webhook`
+## 3. Test
 
-## 3. Test (sandbox)
-
-1. Use sandbox tenant keys.
-2. Place a checkout order with **Card / online checkout**.
-3. Pay with a sandbox test card from the Cluched guide.
-4. Confirm `/checkout/complete` shows paid and admin order is `confirmed` / `processing`.
+1. Place order → card checkout on peplab.ai.
+2. Confirm embed shows **card** + **Apple Pay** / **Google Pay** (device/browser permitting).
+3. Pay → webhook marks `payment_status=confirmed` / `status=processing`.
+4. `/checkout/complete` shows paid; email has **no** PayID/bank block for card orders.

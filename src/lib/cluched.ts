@@ -14,7 +14,7 @@ export function isCluchedEnabled(): boolean {
 export async function createCluchedPaymentIntent(params: {
   orderNumber: string;
   email: string;
-}): Promise<{ paymentIntent: string; checkoutUrl: string }> {
+}): Promise<{ paymentIntent: string; checkoutUrl?: string }> {
   const { data, error } = await supabase.functions.invoke('cluched-create-intent', {
     body: {
       order_number: params.orderNumber,
@@ -32,7 +32,8 @@ export async function createCluchedPaymentIntent(params: {
     checkoutUrl?: string;
   } | null;
 
-  if (!payload || payload.error || !payload.paymentIntent || !payload.checkoutUrl) {
+  // PDF Option C only needs paymentIntent (pi_…). Hosted url is optional.
+  if (!payload || payload.error || !payload.paymentIntent) {
     throw new Error(payload?.error || 'Could not start card payment');
   }
 

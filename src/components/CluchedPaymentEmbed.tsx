@@ -10,6 +10,8 @@ type Props = {
   email: string;
   /** `pi_…` from our server (Cluched create-intent). */
   paymentIntent: string;
+  /** Hosted checkout URL (PDF Option A) for Apple Pay, Google Pay, and PayPal. */
+  checkoutUrl?: string;
   /** Setup errors only — payment-attempt errors stay inside the embed. */
   onFailure?: (message: string) => void;
 };
@@ -80,7 +82,9 @@ const LOCKED_METHODS = [
   { id: 'crypto', label: 'Crypto', mark: 'crypto' },
 ] as const;
 
-function MethodMark({ mark }: { mark: (typeof LOCKED_METHODS)[number]['mark'] }) {
+type MethodMarkName = (typeof LOCKED_METHODS)[number]['mark'] | 'paypal';
+
+function MethodMark({ mark }: { mark: MethodMarkName }) {
   if (mark === 'apple') {
     return (
       <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true">
@@ -101,6 +105,14 @@ function MethodMark({ mark }: { mark: (typeof LOCKED_METHODS)[number]['mark'] })
       </svg>
     );
   }
+  if (mark === 'paypal') {
+    return (
+      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+        <path fill="#003087" d="M7.2 21.5 8.6 13H5.8c-.5 0-.8-.4-.7-.9L7.4 2.6c.1-.4.4-.6.8-.6h6.6c2.2 0 3.8.6 4.6 1.7.8 1.1.9 2.6.3 4.4-.1.3-.2.6-.3.9-.7 2.2-2.1 3.3-4.3 3.5h-2.3c-.4 0-.8.3-.9.7l-.9 5.6c-.1.4-.4.7-.8.7H7.2z" />
+        <path fill="#009cde" d="M19.4 6.8c-.1.3-.2.7-.4 1.1-1.2 3.6-4.1 4.8-8.1 4.8H9.4c-.5 0-.9.4-1 .9L7.2 21.5h3.1c.4 0 .7-.3.8-.6l.8-5.1c.1-.4.4-.7.8-.7h2.3c3.4 0 6.1-1.4 6.9-5.4.3-1.6.1-2.9-.7-3.9-.2-.1-.4-.1-.8-.1z" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 16 16" className="h-4 w-4 text-[#f7931a]" aria-hidden="true">
       <circle cx="8" cy="8" r="7" fill="currentColor" />
@@ -112,22 +124,29 @@ function MethodMark({ mark }: { mark: (typeof LOCKED_METHODS)[number]['mark'] })
 function LockedMethod({
   label,
   mark,
+  onClick,
 }: {
   label: string;
-  mark: (typeof LOCKED_METHODS)[number]['mark'];
+  mark: MethodMarkName;
+  /** When set, this row redirects. Layout and label stay the same. */
+  onClick?: () => void;
 }) {
+  const active = Boolean(onClick);
   return (
     <button
       type="button"
-      disabled
-      aria-disabled="true"
-      className="flex w-full cursor-not-allowed items-center rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-[15px] font-semibold text-gray-400 shadow-sm"
+      disabled={!active}
+      aria-disabled={!active}
+      onClick={onClick}
+      className={`flex w-full items-center rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-[15px] font-semibold shadow-sm ${
+        active ? 'text-gray-900' : 'cursor-not-allowed text-gray-400'
+      }`}
     >
-      <span className="flex flex-1 items-center justify-center gap-2 opacity-60">
+      <span className={`flex flex-1 items-center justify-center gap-2 ${active ? '' : 'opacity-60'}`}>
         <MethodMark mark={mark} />
         {label}
       </span>
-      <Lock className="h-3.5 w-3.5 shrink-0" />
+      {!active && <Lock className="h-3.5 w-3.5 shrink-0" />}
     </button>
   );
 }
@@ -136,11 +155,18 @@ export default function CluchedPaymentEmbed({
   orderNumber,
   email,
   paymentIntent,
+  checkoutUrl,
 }: Props) {
   const navigate = useNavigate();
   const [cardReady, setCardReady] = useState(false);
   const [airwallexOpen, setAirwallexOpen] = useState(false);
   const publicKey = CONFIG.CLUCHED_PUBLIC_KEY;
+  const hostedUrl = checkoutUrl?.trim() || '';
+
+  const openHostedCheckout = () => {
+    if (!hostedUrl) return;
+    window.location.assign(hostedUrl);
+  };
 
   const goToComplete = () => {
     navigate(
@@ -195,7 +221,11 @@ export default function CluchedPaymentEmbed({
       </div>
       <p className="text-sm font-medium text-white">Pay by card or Apple Pay</p>
 
-      <LockedMethod label="Apple Pay" mark="apple" />
+      <LockedMethod
+        label="Apple Pay"
+        mark="apple"
+        onClick={hostedUrl ? openHostedCheckout : undefined}
+      />
 
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
         {!cardReady && (
@@ -221,24 +251,17 @@ export default function CluchedPaymentEmbed({
         />
       </div>
 
-      <LockedMethod label="Google Pay" mark="google" />
+      <LockedMethod
+        label="Google Pay"
+        mark="google"
+        onClick={hostedUrl ? openHostedCheckout : undefined}
+      />
 
-      <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-        <PaymentForm
-          publicKey={publicKey}
-          paymentIntent={paymentIntent}
-          paymentForm={[{ gateways: [{ gatewayName: 'paypal' }] }]}
-          apiVersion="v202607"
-          locale="en"
-          saveCardsOnFile="never"
-          style={CHECKOUT_STYLE}
-          className="w-full"
-          containerStyle={{ width: '100%', minHeight: 56 }}
-          onPaymentSuccess={() => {
-            goToComplete();
-          }}
-        />
-      </div>
+      <LockedMethod
+        label="PayPal"
+        mark="paypal"
+        onClick={hostedUrl ? openHostedCheckout : undefined}
+      />
 
       <button
         type="button"

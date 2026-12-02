@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { 
   ArrowLeft, 
   Truck, 
@@ -136,8 +136,18 @@ export default function Checkout() {
   const [cardPayError, setCardPayError] = useState<string | null>(null);
   const [isPreparingCard, setIsPreparingCard] = useState(false);
   const [cardPaymentIntent, setCardPaymentIntent] = useState<string | null>(null);
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null);
 
   const [bankDetails, setBankDetails] = useState<BankDetails>(DEFAULT_BANK_DETAILS);
+
+  // Place order swaps a long form for the payment screen but keeps the old scroll
+  // position, so the card form sits above the fold. Jump to the top when it appears.
+  useLayoutEffect(() => {
+    if (!orderComplete) return;
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [orderComplete, isPreparingCard, cardPaymentIntent]);
 
   // Resolve auth + saved shipping BEFORE painting the form (avoids empty→filled glitch).
   useEffect(() => {
@@ -324,6 +334,7 @@ export default function Checkout() {
     setIsSubmitting(true);
     setSubmitError(null);
     setOrderEmailNotice(null);
+    let openedHostedCheckout = false;
 
     try {
       // No address/postcode validation at checkout — admin can correct delivery details later.
@@ -536,7 +547,6 @@ export default function Checkout() {
         });
       }
 
-      clearCart();
       trackGoogleAdsPurchase(finalOrderTotal, newOrderNumber);
       trackAddPaymentInfo({
         items: purchasedItems,
@@ -551,35 +561,42 @@ export default function Checkout() {
         shipping: shippingCost,
       });
       setCompletedPaymentMethod(paymentMethod);
-      setOrderComplete(true);
 
       if (paymentMethod === 'cluched' && cluchedEnabled) {
-        // Stay on peplab.ai — embed the payment form (no pay.orchestrapay.com redirect).
-        setIsPreparingCard(true);
+        // PDF Option A — leave this page only when the hosted checkout URL is ready.
         setCardPayError(null);
         setCardPaymentIntent(null);
+        setCardCheckoutUrl(null);
         try {
           const intent = await createCluchedPaymentIntent({
             orderNumber: newOrderNumber,
             email: contactEmail.trim(),
           });
+          const hostedUrl = intent.checkoutUrl?.trim() || '';
+          if (hostedUrl) {
+            openedHostedCheckout = true;
+            window.location.assign(hostedUrl);
+            clearCart();
+            return;
+          }
           setCardPaymentIntent(intent.paymentIntent);
         } catch (cardErr) {
           console.error('Cluched intent error:', cardErr);
           setCardPayError(
             cardErr instanceof Error
               ? cardErr.message
-              : 'Card checkout could not start. Use bank transfer below, or try again.',
+              : 'Card checkout could not start. Please try again or contact support.',
           );
-        } finally {
-          setIsPreparingCard(false);
         }
       }
+
+      clearCart();
+      setOrderComplete(true);
     } catch (err) {
       console.error('Order submission error:', err);
       setSubmitError('Failed to create order. Please try again.');
     } finally {
-      setIsSubmitting(false);
+      if (!openedHostedCheckout) setIsSubmitting(false);
     }
   };
 
@@ -629,22 +646,33 @@ export default function Checkout() {
             </div>
           )}
 
-          {completedPaymentMethod !== 'cluched' && (
+          {/* MAKE PAYMENT Reminder */}
           <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 mb-4">
             <h2 className="text-lg font-bold text-amber-500 text-center mb-1">MAKE PAYMENT</h2>
             <p className="text-xs text-amber-400 text-center">
-              Complete your order by making a bank transfer
+              {completedPaymentMethod === 'cluched'
+                ? cardCheckoutUrl
+                  ? 'Taking you to secure checkout…'
+                  : 'Complete card payment below'
+                : 'Complete your order by making a bank transfer'}
             </p>
           </div>
-          )}
 
           {completedPaymentMethod === 'cluched' && (
             <div className="mb-4 space-y-3">
-              {isPreparingCard && (
+              {(isPreparingCard || cardCheckoutUrl) && (
                 <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center gap-3">
                   <Loader2 className="w-5 h-5 text-[#2ED1B4] animate-spin shrink-0" />
-                  <p className="text-sm text-gray-300">Loading secure card checkout…</p>
+                  <p className="text-sm text-gray-300">Taking you to secure checkout…</p>
                 </div>
+              )}
+              {cardCheckoutUrl && (
+                <a
+                  href={cardCheckoutUrl}
+                  className="block w-full py-3 rounded-xl bg-gradient-to-r from-[#2ED1B4] to-[#8B5CF6] text-white font-semibold text-sm text-center"
+                >
+                  Continue to checkout
+                </a>
               )}
               {cardPayError && (
                 <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 text-left">
@@ -659,6 +687,7 @@ export default function Checkout() {
                   orderNumber={orderNumber}
                   email={contactEmail.trim()}
                   paymentIntent={cardPaymentIntent}
+                  checkoutUrl={cardCheckoutUrl || undefined}
                   onFailure={(message) => setCardPayError(message)}
                 />
               )}
@@ -855,6 +884,22 @@ export default function Checkout() {
           </main>
         </div>
       </>
+    );
+  }
+
+  // Cart is cleared just before leaving for hosted checkout. Keep the button
+  // loader on screen instead of flashing the empty-cart page.
+  if (items.length === 0 && isSubmitting) {
+    return (
+      <div className="min-h-screen bg-[#070A12] flex flex-col">
+        <ContentPageHeader />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="flex items-center gap-2 text-sm text-gray-300">
+            <Loader2 className="w-4 h-4 animate-spin text-[#2ED1B4]" />
+            Opening secure checkout...
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -1392,7 +1437,7 @@ export default function Checkout() {
                   Card / online checkout
                 </p>
                 <p className="text-[10px] text-gray-400 mt-1">
-                  Secure card form on peplab.ai after you place the order
+                  Place order opens secure checkout with every payment option
                 </p>
               </div>
             ) : (
@@ -1441,7 +1486,7 @@ export default function Checkout() {
             {isSubmitting ? (
               <span className="flex items-center justify-center gap-2">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Processing...
+                {paymentMethod === 'cluched' && cluchedEnabled ? 'Opening secure checkout...' : 'Processing...'}
               </span>
             ) : paymentMethod === 'cluched' && cluchedEnabled ? (
               `Place order & pay — $${finalTotal.toFixed(2)}`
