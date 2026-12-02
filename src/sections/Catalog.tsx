@@ -493,6 +493,7 @@ export default function Catalog() {
           {researchDisclaimer.trim() && (
             <ResearchMarquee
               text={researchDisclaimer}
+              paymentIcons
               className="mt-3 rounded-lg border border-[rgba(239,68,68,0.2)] bg-[#1e1019] py-2"
             />
           )}
