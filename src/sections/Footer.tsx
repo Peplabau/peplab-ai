@@ -201,20 +201,22 @@ export default function Footer() {
                   </div>
                 </li>
               )}
-              <li>
-                <MapPin className="w-4 h-4 shrink-0 text-[#2ED1B4]" aria-hidden />
-                <div>
-                  <span className="nl-footer-contact-label">Registered address</span>
-                  <address>
-                    {CONFIG.BUSINESS.ADDRESS_LINES.map((line, i) => (
-                      <span key={line}>
-                        {i > 0 && <br />}
-                        {line}
-                      </span>
-                    ))}
-                  </address>
-                </div>
-              </li>
+              {CONFIG.BUSINESS.ADDRESS_LINES.length > 0 && (
+                <li>
+                  <MapPin className="w-4 h-4 shrink-0 text-[#2ED1B4]" aria-hidden />
+                  <div>
+                    <span className="nl-footer-contact-label">Registered address</span>
+                    <address>
+                      {CONFIG.BUSINESS.ADDRESS_LINES.map((line, i) => (
+                        <span key={line}>
+                          {i > 0 && <br />}
+                          {line}
+                        </span>
+                      ))}
+                    </address>
+                  </div>
+                </li>
+              )}
               <li>
                 <Clock className="w-4 h-4 shrink-0 text-[#2ED1B4]" aria-hidden />
                 <div>

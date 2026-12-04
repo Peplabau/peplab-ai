@@ -127,8 +127,13 @@ export default function ContactInfo() {
   }, []);
 
   const tgHandle = telegramHandleFromUrl(telegramLink);
-  const mapsQuery = encodeURIComponent(CONFIG.BUSINESS.ADDRESS_LINES.join(', '));
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+  const hasStreetAddress = CONFIG.BUSINESS.ADDRESS_LINES.length > 0;
+  const mapsQuery = hasStreetAddress
+    ? encodeURIComponent(CONFIG.BUSINESS.ADDRESS_LINES.join(', '))
+    : '';
+  const mapsUrl = hasStreetAddress
+    ? `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`
+    : '';
 
   return (
     <>
@@ -247,25 +252,31 @@ export default function ContactInfo() {
             <div className="p-6 rounded-2xl bg-[rgba(17,24,39,0.6)] border border-[rgba(244,246,250,0.08)]">
               <div className="flex items-center gap-3 mb-4">
                 <MapPin className="w-5 h-5 text-[#EC4899]" />
-                <h3 className="text-lg font-bold text-[#F4F6FA]">Our address</h3>
+                <h3 className="text-lg font-bold text-[#F4F6FA]">
+                  {hasStreetAddress ? 'Our address' : 'Dispatch'}
+                </h3>
               </div>
-              <address className="text-[#A9B3C7] not-italic leading-relaxed mb-4">
-                {CONFIG.BUSINESS.ADDRESS_LINES.map((line) => (
-                  <span key={line} className="block">{line}</span>
-                ))}
-              </address>
-              <p className="text-sm text-[#A9B3C7] mb-4">
+              {hasStreetAddress && (
+                <>
+                  <address className="text-[#A9B3C7] not-italic leading-relaxed mb-4">
+                    {CONFIG.BUSINESS.ADDRESS_LINES.map((line) => (
+                      <span key={line} className="block">{line}</span>
+                    ))}
+                  </address>
+                  <a
+                    href={mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-sm text-[#2ED1B4] hover:underline mb-4"
+                  >
+                    Open in Google Maps
+                    <ExternalLink className="w-4 h-4 shrink-0" />
+                  </a>
+                </>
+              )}
+              <p className="text-sm text-[#A9B3C7]">
                 Australian-based with dispatch from our local warehouse. EU shipping available on select orders.
               </p>
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-sm text-[#2ED1B4] hover:underline"
-              >
-                Open in Google Maps
-                <ExternalLink className="w-4 h-4 shrink-0" />
-              </a>
             </div>
 
             <div className="p-6 rounded-2xl bg-[rgba(17,24,39,0.6)] border border-[rgba(244,246,250,0.08)]">

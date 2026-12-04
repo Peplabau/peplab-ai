@@ -216,20 +216,22 @@ export default function LandingFooter({ hideCta = false }: LandingFooterProps) {
                   </div>
                 </li>
               ) : null}
-              <li>
-                <MapPin className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
-                <div>
-                  <span className="rg-footer-contact-label">Registered address</span>
-                  <address>
-                    {CONFIG.BUSINESS.ADDRESS_LINES.map((line, i) => (
-                      <span key={line}>
-                        {i > 0 && <br />}
-                        {line}
-                      </span>
-                    ))}
-                  </address>
-                </div>
-              </li>
+              {CONFIG.BUSINESS.ADDRESS_LINES.length > 0 && (
+                <li>
+                  <MapPin className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  <div>
+                    <span className="rg-footer-contact-label">Registered address</span>
+                    <address>
+                      {CONFIG.BUSINESS.ADDRESS_LINES.map((line, i) => (
+                        <span key={line}>
+                          {i > 0 && <br />}
+                          {line}
+                        </span>
+                      ))}
+                    </address>
+                  </div>
+                </li>
+              )}
               <li>
                 <Clock className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
                 <div>

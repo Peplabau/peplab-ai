@@ -205,8 +205,8 @@ export const sendOrderConfirmation = async (
     customer_phone?: string;
   },
   /**
-   * Card flow: no PayID / bank details in the email.
-   * Bank flow (legacy fallback when card checkout is off): include transfer details.
+   * Every order email includes PayID and bank transfer details.
+   * Card checkout still explains how to pay on peplab.ai.
    */
   options?: {
     paymentMode?: OrderConfirmationPaymentMode;
@@ -217,10 +217,8 @@ export const sendOrderConfirmation = async (
   const displayOrderNo = formatOrderNumberDisplay(orderData.order_number);
   const supportLinks = await getEmailSupportLinks();
   const bankResolved =
-    paymentMode === 'bank'
-      ? (options?.bankDetailsOverride ??
-        (await getSiteSetting<BankDetails>('bank_details', DEFAULT_BANK_DETAILS)))
-      : null;
+    options?.bankDetailsOverride ??
+    (await getSiteSetting<BankDetails>('bank_details', DEFAULT_BANK_DETAILS));
 
   const itemRows: OrderItemRow[] =
     Array.isArray(orderData.items) && orderData.items.length > 0
@@ -253,6 +251,20 @@ export const sendOrderConfirmation = async (
     <p style="margin:0 0 22px;text-align:center;font-size:14px;color:${T.text};line-height:1.55;">${ship}${phoneHtml}</p>
   `;
 
+  const bankBlock = `
+    <p style="margin:0 0 10px;text-align:center;font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${T.muted};">Bank transfer</p>
+    ${emailDetailRow('Mobile PAYID', bankResolved.payid_mobile)}
+    ${emailDetailRow('BSB', bankResolved.bsb)}
+    ${emailDetailRow('Account number', bankResolved.account_number)}
+    ${emailDetailRow('Account name', bankResolved.account_name, false)}
+    ${emailCallout(
+      `<strong style="color:${T.amber};">Payment reference (required):</strong><br>
+       <span style="font-size:20px;font-weight:800;font-family:ui-monospace,Menlo,Consolas,monospace;color:${T.text};letter-spacing:0.04em;">${on}</span><br>
+       <span style="font-size:13px;color:${T.muted};margin-top:8px;display:inline-block;">Use this exact code so we can match your payment to your order.</span>`,
+      'warn',
+    )}
+  `;
+
   const defaultBody =
     paymentMode === 'card'
       ? `
@@ -264,10 +276,12 @@ export const sendOrderConfirmation = async (
        <span style="font-size:13px;color:${T.muted};margin-top:8px;display:inline-block;line-height:1.55;text-align:left;">
          1. Return to the checkout page if you closed it<br>
          2. Enter your card details and tap Pay<br>
-         3. You will see confirmation when payment clears
+         3. You will see confirmation when payment clears<br>
+         Or pay by bank transfer using the PayID and account details below.
        </span>`,
       'info',
     )}
+    ${bankBlock}
     <p style="margin:22px 0 0;text-align:center;font-size:13px;color:${T.muted};line-height:1.55;">We dispatch within <strong style="color:${T.text};">24 hours</strong> of cleared payment.</p>
     ${emailSupportHelpBlock(supportLinks)}
   `
@@ -275,17 +289,7 @@ export const sendOrderConfirmation = async (
     <p style="margin:0 0 20px;text-align:center;font-size:15px;color:${T.text};line-height:1.55;">We've received your order and reserved your items. Transfer the <strong style="color:${T.text};">exact</strong> amount below using the bank details in this email.</p>
     ${amountBlock}
     ${shipBlock}
-    <p style="margin:0 0 10px;text-align:center;font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${T.muted};">Bank transfer</p>
-    ${emailDetailRow('Mobile PAYID', bankResolved!.payid_mobile)}
-    ${emailDetailRow('BSB', bankResolved!.bsb)}
-    ${emailDetailRow('Account number', bankResolved!.account_number)}
-    ${emailDetailRow('Account name', bankResolved!.account_name, false)}
-    ${emailCallout(
-      `<strong style="color:${T.amber};">Payment reference (required):</strong><br>
-       <span style="font-size:20px;font-weight:800;font-family:ui-monospace,Menlo,Consolas,monospace;color:${T.text};letter-spacing:0.04em;">${on}</span><br>
-       <span style="font-size:13px;color:${T.muted};margin-top:8px;display:inline-block;">Use this exact code so we can match your payment to your order.</span>`,
-      'warn',
-    )}
+    ${bankBlock}
     <p style="margin:22px 0 0;text-align:center;font-size:13px;color:${T.muted};line-height:1.55;">We dispatch within <strong style="color:${T.text};">24 hours</strong> of cleared funds.</p>
     ${emailSupportHelpBlock(supportLinks)}
   `;
