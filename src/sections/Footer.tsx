@@ -13,6 +13,7 @@ import { CONFIG } from '@/lib/config';
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/auspost';
 import { getSiteSetting, DEFAULT_SUPPORT_LINKS } from '@/lib/settings';
 import { HOME_PATH, SHOP_PATH, CALCULATOR_PATH, COA_ARCHIVE_PATH, RESEARCH_PATH, BLOG_PATH } from '@/lib/routes';
+import PaymentIcons from '@/components/PaymentIcons';
 // PROTOCOLS_PATH temporarily unused — restore with Dosage chart footer link
 // import { HOME_PATH, SHOP_PATH, PROTOCOLS_PATH, CALCULATOR_PATH, COA_ARCHIVE_PATH } from '@/lib/routes';
 
@@ -250,6 +251,7 @@ export default function Footer() {
         </div>
 
         <div className="nl-footer-bottom">
+          <PaymentIcons className="nl-footer-payments" />
           <div className="nl-footer-bottom-inner">
             <div className="nl-footer-bottom-brand">
               <span className="text-xl font-bold tracking-[0.12em] gradient-text">PEPLAB</span>
